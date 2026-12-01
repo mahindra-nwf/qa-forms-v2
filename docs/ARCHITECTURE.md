@@ -1,0 +1,68 @@
+# Architecture
+
+## Transition layout
+
+The repository intentionally separates the approved interface from the backend foundation during the rebuild:
+
+- **Approved frontend (repo root):** dependency-free Node server, plain HTML, and JSON form definitions. It remains the product UI baseline at port 8080 locally. Vercel runs `build-static.js` and serves `_site/` as the read-only hosted frontend. Its record storage is not yet production-ready.
+- **Backend foundation (`app/`):** Next.js App Router, strict TypeScript, and Supabase SSR clients. During Phase 1 it exposes backend routes at port 3000 and intentionally has no replacement home page.
+
+This separation prevents backend work from changing the approved interface. Integration must preserve the existing frontend design and behavior while replacing its local JSON persistence in planned phases. Form definitions remain at the repo root until Phase 3 creates the validated form engine and an explicit import path.
+
+## Production request path
+
+1. The approved frontend remains the user-facing application while backend routes are developed separately.
+2. Next.js `proxy.ts` refreshes Supabase Auth cookies with a request-scoped client.
+3. Server Components, Server Actions, and Route Handlers create a new server Supabase client for each request.
+4. Browser Components use the publishable key only. Secret/service-role keys are never exposed to the browser.
+5. Postgres Row Level Security is the final authorization boundary. Application checks supplement RLS; they never replace it.
+
+## Environments
+
+- **Local development:** Docker-backed Supabase configured by `supabase/config.jsonc`. QA Forms uses the isolated `56420–56429` port range so it does not conflict with the existing NutriLabel local stacks. Optional local analytics collection is disabled because Docker Desktop does not expose the log socket Vector expects; core services are unaffected.
+- **Hosted MVP backend:** the dedicated Northwest Frozen Supabase project `qa-forms` (`fhmcntcvvcwxmikipjgu`) in `us-west-1`. The Phase 2 tenancy migration is deployed there, and `app/.env.local` points to its Data API using a publishable client key. No server secret is stored while login/admin design is deferred. The unrelated NutriLabel projects are outside this application's boundary.
+- **Application hosting:** Vercel hosts the approved root frontend as a static build linked to the GitHub `main` branch. The hosted interface uses generated JSON snapshots and cannot persist records yet. The integrated Next.js and Supabase submission flow remains planned, and a separate staging Supabase project is still deferred until release preparation.
+- **Staging:** added in Phase 8, before cutover.
+
+## Security baseline
+
+- Public clients receive only `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+- Server authorization will validate Supabase claims; server code must not trust an unverified session payload.
+- Every exposed tenant table will have RLS and explicit grants. Tables are not assumed to be automatically exposed to the Data API.
+- All tenant rows will carry `organization_id`, and facility-scoped rows will also carry `facility_id`.
+- Submitted records, revisions, signatures, and audit events will be append-only and protected in the database.
+- Secrets and production records are excluded from git.
+
+## Current backend surface
+
+- `GET /api/health` reports whether the Next.js application can reach the configured Supabase Data API. It never returns keys or internal errors.
+- `POST /api/auth/operator-login` signs an operator in with a normalized username and 6–12 digit PIN. Five failed attempts create a durable 15-minute lockout.
+- `POST /api/auth/logout` clears the current browser session.
+- `GET /api/auth/me` returns only the profile, memberships, and regions allowed by RLS.
+- `POST /api/admin/users` requires an active facility admin with an AAL2 session, creates a Supabase Auth user on the server, and provisions database access.
+- `app/src/lib/supabase/client.ts` creates the browser client.
+- `app/src/lib/supabase/server.ts` creates a request-scoped server client.
+- `app/src/lib/supabase/admin.ts` creates a server-only client from `SUPABASE_SECRET_KEY`; it must never be imported by browser code.
+- `app/src/lib/supabase/proxy.ts` refreshes authentication cookies without making Phase 1 pages private.
+
+## Versioned form definitions
+
+- `form_templates` stores stable form identity, descriptive metadata, an explicit `record_classification` of `regulated_record` or `internal_tracking`, whether approval is required, whether attribution comes from an authenticated user or a provided name, and whether the form requires a completed-paper-log photo during hybrid operation. These controls are required rather than inferred from region or form name.
+- `form_versions` stores the complete JSON definition for each numbered version. A database trigger prevents editing or deleting a published version; publishing a change requires a new row and version number. A published version may only transition to retired without changing its definition.
+- `region_form_assignments` attaches a stable template to one or more configurable regions without creating region-specific tables.
+- Authenticated users receive read-only access through RLS: operators see forms for assigned regions; QA, admins, and auditors require an AAL2 session. Draft form versions are server-only.
+- Receiving Documents is the first published template. Immutable version 1 is retired; published version 2 requires at least one delivery-document photo. The template is classified as internal tracking, has `approval_required = false`, uses `submission_identity = provided_name`, and has `paper_photo_required = false` because it is explicitly a `noPaper` form. A successful save is complete immediately; it does not enter the regulated QA approval workflow. The uploader name is attribution only, not verified identity or an electronic signature.
+- During the hybrid rollout, every digital form that has a paper counterpart sets `paper_photo_required = true` and must include at least one clear photo of the completed paper log. This parallel image does not replace the digital entry's required values, identity, approval, or audit history. Private file storage and server-side upload enforcement remain unconnected until accepted file formats and size limits are selected.
+
+## Phase 2 identity and region model
+
+- `organizations` and `facilities` establish the tenant boundary.
+- `regions` stores work areas as configurable rows. Adding or retiring a region does not require a new table or migration; historical records will continue referencing the stable region id.
+- `profiles` extends `auth.users` without using editable user metadata for authorization.
+- `facility_memberships` stores the per-facility role: operator, QA, admin, or auditor.
+- `region_assignments` limits operators to assigned regions. QA, admins, and auditors require an MFA-authenticated (`aal2`) session and can read their facility's regions.
+- `operator_login_states` is server-only lockout state. It has no client grants or client-readable policy.
+
+All client-facing Phase 2 tables have RLS, explicit least-privilege grants, and indexed foreign keys. Two-tenant pgTAP tests verify cross-organization denial and MFA enforcement.
+
+Record tables and official-record write APIs begin in Phase 4, following `docs/BUILD_PLAN.md` and `docs/REGULATORY_FOUNDATION.md`.

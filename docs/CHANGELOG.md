@@ -1,0 +1,341 @@
+# Project change log
+
+Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
+
+## 2026-12-01 — Approved frontend moved to Vercel
+
+**Owner decision:** Use Vercel as the frontend host while preserving the approved root interface.
+
+**Implementation:** Added `vercel.json` so Vercel runs the existing `build-static.js` generator and publishes `_site/`. The Vercel project is linked to the GitHub `main` branch for future deployments.
+
+**Boundary:** This is the read-only frontend. Inputs and local photo previews are not durable records until the Supabase submission and private-storage flow is connected.
+
+**Verification:** Pending production deployment and live-browser verification.
+
+## 2026-12-01 — Hybrid paper-log photo requirement
+
+**Owner decision:** During the hybrid rollout, every digital form with a paper counterpart must include at least one clear photo of the completed paper log. Forms explicitly marked `noPaper` are excluded.
+
+**Receiving Documents:** This internal-tracking form has no separate paper version, so its template stores `paper_photo_required = false`. Its actual delivery-document image is now required. Immutable version 1 was retired unchanged and version 2 was published with the document-photo field required.
+
+**Application and database:** Added required per-template `paper_photo_required` metadata, strengthened Receiving Documents schema validation, marked required photo areas in the approved frontend, and documented that a paper photo supplements rather than replaces the digital record controls.
+
+**Storage boundary:** The frontend currently previews selected images only. Private Supabase Storage, durable upload, accepted formats, file-size limits, and server-side submission enforcement remain to be implemented before records can be saved.
+
+**Verification:** Local reset applied all seven migrations; 47/47 pgTAP tests and 11/11 application tests passed. Lint, TypeScript checks, production build, database lint, and database advisors passed. Hosted `qa-forms` now reports version 1 retired unchanged, version 2 published with `document_photo_required = true`, and `paper_photo_required = false` for this `noPaper` form. Hosted security, performance, and health checks returned no warning or critical issues.
+
+## 2026-12-01 — Receiving Documents uses provided-name attribution
+
+**Owner decision:** For this internal-tracking form only, the required typed uploader name is sufficient and no login is required.
+
+**Database:** Added required per-template `submission_identity` metadata with `authenticated_user` and `provided_name` choices; set Receiving Documents to `provided_name`. Future templates must choose explicitly.
+
+**Boundary:** The typed name is attribution only. It is not a verified identity or electronic signature, and this exception does not apply to regulated forms.
+
+**Open storage rule at that time:** The minimum was later resolved by A017 as at least one delivery-document photo. Accepted formats and file-size limits remain undecided, so durable uploads are not opened yet.
+
+**Verification:** Local reset applied all six migrations; 45/45 pgTAP tests passed; database lint and advisors passed. Hosted query confirmed `submission_identity = provided_name`, `approval_required = false`, and `record_classification = internal_tracking`; hosted security, performance, and health checks returned no warning or critical issues.
+
+## 2026-12-01 — Receiving Documents approval removed
+
+**Owner decision:** A Receiving Documents entry is complete as soon as it saves successfully; no separate reviewer or QA approval is required.
+
+**Database:** Added required per-template `approval_required` workflow metadata and set Receiving Documents to `false`. Future templates must choose this value explicitly so the internal exception cannot weaken regulated forms.
+
+**Boundary:** This decision removes approval only. How the uploader is identified and how private files are uploaded remain open.
+
+**Verification:** Local reset applied all five migrations; 44/44 pgTAP tests passed; database lint and advisors passed. Hosted query confirmed `approval_required = false`; hosted security, performance, and health checks returned no warning or critical issues.
+
+## 2026-12-01 — Receiving Documents classified as internal tracking
+
+**Owner decision:** Receiving Documents is a small personal-tracking exception and is not intended to serve as an FDA, FSIS, or other regulated compliance record.
+
+**Database:** Added required form-template classification values `regulated_record` and `internal_tracking`; classified Receiving Documents as `internal_tracking`. Future templates must be classified explicitly.
+
+**Effect:** Keep ordinary privacy, region access, immutable form-version, and data-loss protections. Do not automatically apply regulated-record approval, electronic-signature, retention, or audit-package rules to this form.
+
+**Open workflow:** Whether Receiving Documents saves immediately or requires a lightweight review remains undecided.
+
+**Verification:** Local reset applied all four migrations; 43/43 pgTAP tests passed; database lint and advisors passed. Hosted query confirmed `receiving-documents` is `internal_tracking`; hosted security, performance, and health checks returned no warning or critical issues.
+
+## 2026-12-01 — Receiving Documents form-engine pilot
+
+**Owner scope:** Began Phase 3 with Receiving & Shipping → Receiving Documents.
+
+**Database:** Added `form_templates`, immutable `form_versions`, and `region_form_assignments`; enabled and forced RLS; granted authenticated clients read-only access; added operator region isolation and AAL2 access for QA/admin/auditor roles. Added the real Northwest Frozen facility configuration, the Receiving & Shipping region, and published Receiving Documents version 1 using the current frontend JSON. A follow-up migration added covering indexes for every new composite foreign key.
+
+**Application:** Added a strict Zod schema for the two field types currently used by Receiving Documents (`photos` and `text`) plus form-specific checks requiring the documents photo field and required uploader-name field. The approved root frontend remains visually unchanged.
+
+**Integrity:** Published definitions cannot be edited or deleted. A published version may only be retired without changing its contents; future changes create a new numbered version. Direct anonymous submissions and uploads were intentionally not added while login remains deferred.
+
+**Hosted verification:** The `qa-forms` project contains one Receiving Documents template, published version 1, assigned to `RECEIVING-SHIPPING` at display order 1.5. All hosted security, performance, and health checks completed with no warning or critical findings. Remaining informational notices are expected for unused indexes on a new empty project and the default Auth connection setting.
+
+**Local verification:** Database reset applied all three migrations; 42/42 pgTAP tests passed; 10/10 application tests passed; ESLint, TypeScript, production build, database lint, and database advisors passed.
+
+**Files:** `supabase/migrations/20261201220701_receiving_documents_form_engine.sql`, `supabase/migrations/20261201221203_add_form_engine_fk_indexes.sql`, `supabase/seed.sql`, `supabase/tests/form_engine_test.sql`, `app/src/lib/forms/schema.ts`, `app/src/lib/forms/schema.test.ts`, and the shared documentation.
+
+## 2026-12-01 — Hosted `qa-forms` Supabase project created
+
+**Project:** Created the dedicated `qa-forms` project in the Northwest Frozen organization, West Coast (`us-west-1`). Project reference: `fhmcntcvvcwxmikipjgu`.
+
+**Schema:** Applied hosted migration `phase_2_auth_tenancy`, creating organizations, facilities, dynamic regions, profiles, facility memberships, region assignments, and server-only operator login state.
+
+**Security:** All seven public tables have row-level security enabled. Client grants are explicit; sensitive login lockout state is server-only. Supabase security, performance, and health checks completed with no warning or critical issues. Informational notices were limited to an empty project's unused indexes and an Auth connection setting relevant only when scaling compute.
+
+**Application:** Added the hosted URL and publishable key to ignored `app/.env.local`. Updated the safe health route to call Supabase Auth's public health endpoint because the Data API schema root now requires a secret key. No server secret was stored, and deferred login/admin routes remain unavailable until authentication is designed.
+
+**Existing projects:** NutriLabel, nutrilabel-staging, and NLv4 were not modified.
+
+**Verification:** Hosted migration listed successfully; seven expected public tables exist with RLS enabled; all Supabase issue checks completed with no warning or critical findings; live `GET /api/health` returned `{"status":"ok","supabase":true}`; ESLint, TypeScript, all 7 application tests, and the production build passed after the health-route update.
+
+## 2026-12-01 — Hosted Supabase selected for MVP
+
+**Decision:** The MVP backend will use hosted Supabase so authorized users can access it beyond the local development computer.
+
+**Account check:** The connected Northwest Frozen organization currently exposes three active projects: NutriLabel, nutrilabel-staging, and NLv4. They are unrelated and will not be reused or modified for QA Forms v2.
+
+**Next control:** Create a separate QA Forms v2 Supabase project only after confirming the organization and any quoted cost.
+
+**Database:** No hosted project or schema was changed in this documentation update.
+
+## 2026-12-01 — MVP administrator roles combined
+
+**Decision:** The owner will perform both the primary and backup administrator roles during the MVP.
+
+**Release limitation:** This does not provide independent backup coverage. A separate person must be named and trained before the application is considered production-ready.
+
+**Database:** No schema or data changes in this documentation update.
+
+## 2026-12-01 — Primary system administrator confirmed
+
+**Decision:** The owner will serve as the primary system administrator for the first release, including responsibility for users, forms, and system settings.
+
+**Open item:** A separate backup administrator or maintainer must be named before production launch so operations do not depend on one person.
+
+**Database:** No schema or data changes in this documentation update.
+
+## 2026-12-01 — Audit-export visibility policy deferred
+
+**Open policy:** It is not yet decided whether normal audit packages contain only approved official records or may also contain drafts and rejected submissions.
+
+**Preparation:** Preserve every lifecycle state separately. Export scope must be explicit and permission-controlled so unofficial work is never silently presented as an official record.
+
+**Database:** No schema or data changes in this documentation update.
+
+## 2026-12-01 — Complete audit-package export required
+
+**Decision:** Authorized users must be able to export selected records as a complete inspection package containing readable PDFs, audit history, and linked attachments.
+
+**Integrity control:** Record the person who created the export, export time, filters, included records and files, and an integrity manifest/checksum so the delivered package can be verified.
+
+**Database:** No schema or data changes in this documentation update.
+
+## 2026-12-01 — Record-retention periods unknown
+
+**Finding:** A company retention schedule defining how long each record category must be kept is not yet available.
+
+**Interim safeguard:** Do not automatically delete official records, revisions, audit events, or attachments. Future retention rules must be configurable by record category and support a legal hold that prevents disposal.
+
+**Database:** No schema or data changes in this documentation update.
+
+## 2026-12-01 — Attachment rules deferred
+
+**Open design:** The owner will decide later which forms and situations require attachments and which allow them optionally.
+
+**Preparation:** Attachment requirements, permitted file types, and size limits will be versioned configuration. A later rule change must not alter the requirements that applied to an older record revision.
+
+**Database:** No schema or data changes in this documentation update.
+
+## 2026-12-01 — Record attachments required
+
+**Decision:** Records must support photos, scanned documents, certificates, and other file attachments.
+
+**Integrity control:** Each stored attachment must remain tied to the applicable record revision and retain its uploader, upload time, original filename, media type, size, and integrity checksum. Replacement or removal must not erase the historical attachment trail.
+
+**Open design:** Which forms require attachments, when they are mandatory, allowed file types, and size limits remain to be selected.
+
+**Database:** No schema or data changes in this documentation update.
+
+## 2026-12-01 — Alert and escalation design deferred
+
+**Open design:** The owner will define notifications and escalation for overdue records and out-of-limit results later.
+
+**Preparation:** Preserve the due time, completion time, evaluation result, and responsible roles needed for future alerts. Adding notifications later must not require changing historical records.
+
+**Database:** No schema or data changes in this documentation update.
+
+## 2026-12-01 — Late-entry policy deferred
+
+**Open policy:** The owner will decide later whether employees may complete a missed scheduled record after its required time and what justification will be required.
+
+**Interim safeguard:** Store the event time and actual entry time separately. Do not provide silent backdating or overwrite the system-recorded timestamps.
+
+**Database:** No schema or data changes in this documentation update.
+
+## 2026-12-01 — Shared devices confirmed for first release
+
+**Decision:** Employees will initially enter records on shared company tablets or computers.
+
+**Identity control:** The application must attribute every entry, submission, correction, rejection, and approval to the individual person acting. A shared device or device session must never be treated as the person's identity or signature.
+
+**Database:** No schema or data changes in this documentation update.
+
+## 2026-12-01 — First release limited to one facility
+
+**Decision:** The first release will be used at one physical facility.
+
+**Design response:** Keep the existing organization/facility separation in the backend so another facility can be added later without rebuilding the records model, but do not add unnecessary multi-facility controls to the initial interface.
+
+**Database:** No schema or data changes in this documentation update.
+
+## 2026-12-01 — Parallel rollout duration deferred
+
+**Status:** Paper-and-digital parallel operation remains confirmed, but the owner will select its duration and exit criteria later.
+
+**Interim safeguard:** Do not retire paper forms until the owner sets the criteria and an authorized QA decision confirms they have been met.
+
+**Database:** No schema or data changes in this documentation update.
+
+## 2026-12-01 — Parallel paper and digital rollout confirmed
+
+**Decision:** During initial rollout, employees will use the approved paper forms and the application in parallel.
+
+**Open item:** The duration and exit criteria have not yet been selected. Paper must not be retired merely because the application is available.
+
+**Database:** No schema or data changes in this documentation update.
+
+## 2026-12-01 — Post-approval correction policy deferred
+
+**Open policy:** The owner wants to keep open both direct correction of an approved record and correction through a separately linked amendment.
+
+**Interim safeguard:** Do not add direct-edit access for approved records until the policy and regulatory controls are resolved. Preserve the original data and design the record model so controlled amendments can be added without rebuilding it.
+
+**Database:** No schema or data changes in this documentation update.
+
+## 2026-12-01 — Approved form sources located
+
+**Owner confirmation:** The existing frontend was built from approved paper forms.
+
+**Source location:** RM1 copies of forms 045, 060, 064, 074, 091, and 095 are present as PDFs under `E:\\QA_docs`, organized by product.
+
+**Control:** Before release, each backend form version and its limits, frequency, and corrective-action behavior must be cross-checked against the applicable approved source document. The frontend alone is not treated as the permanent regulatory source of truth.
+
+**Database:** No schema or data changes in this documentation update.
+
+## 2026-12-01 — Connectivity remains unconfirmed
+
+**Finding:** Reliable Wi-Fi throughout production, freezer, receiving, and shipping areas is not yet confirmed.
+
+**Design response:** Continue treating plant connectivity as unreliable until a site survey proves otherwise. Offline draft support remains scheduled immediately after the immutable-record phase so temporary outages do not cause employees to lose work.
+
+**Database:** No schema or data changes in this documentation update.
+
+## 2026-12-01 — Owner decision — Regions are retired, never deleted
+
+**Decision:** An unused region is retired and hidden from new work. It is never deleted, and historical records permanently retain their original region reference.
+
+**Implementation:** The Phase 2 schema already uses restrictive foreign keys and retirement fields; application delete access will not be added.
+
+**Database:** No schema or data changes in this documentation update.
+
+## 2026-12-01 — Owner decision — Independent approval after approver correction
+
+**Decision:** When an approver corrects a submitted record, a different authorized person must approve the corrected revision. The correcting person cannot approve their own changes.
+
+**Implementation timing:** Phase 4 approval transaction, actor-separation constraint, and authorization tests.
+
+**Database:** No schema or data changes in this documentation update.
+
+## 2026-12-01 — Owner decision — Approver correction workflow
+
+**Decision:** An approver may correct a rejected submitted record instead of returning it to the original entrant.
+
+**Integrity rule:** The original submitted revision remains unchanged. The system must record the correction reason, changed fields, correcting person, and timestamps in a new revision.
+
+**Approval:** A different authorized person must approve the corrected revision, as recorded in the newer decision above.
+
+**Database:** No schema or data changes in this documentation update.
+
+## 2026-12-01 — Owner decision — Independent official-record approval
+
+**Decision:** QA, admins, or a designated trained verifier may approve an official record. The person who entered the record may never approve that same record.
+
+**Implementation timing:** Phase 4 database approval transaction and authorization tests.
+
+**Database:** No schema or data changes in this documentation update.
+
+## 2026-12-01 — Owner decision — Login design deferred
+
+**Reason:** The owner will select the login experience later.
+
+**Changes:**
+
+- Marked operator and staff login as deferred.
+- Kept the existing local authentication routes and database controls as disconnected provisional scaffolding.
+- Directed future Codex and Claude work not to connect, expand, or treat the provisional login flow as production-approved without new owner direction.
+
+**Database:** No schema or data changes.
+
+**Verification:** Documentation-only decision update; `git diff --check` is run with the handoff checks.
+
+## 2026-12-01 — Codex — Phase 2 secure backend foundation
+
+**Reason:** Begin the real backend without changing the approved frontend, while allowing regions to change and preparing for attributable, human-approved regulated records.
+
+**Changes:**
+
+- Added the first database migration for organizations, facilities, configurable regions, profiles, facility roles, region assignments, and durable operator login lockout state.
+- Enabled and forced RLS on every Phase 2 table, revoked default client privileges, granted only required reads, and kept provisioning/lockout functions server-only.
+- Added two synthetic development organizations and the five current Northwest Frozen regions without adding people, credentials, or production records.
+- Disabled public sign-up, enabled local TOTP, and required secure password changes.
+- Added operator username/PIN login, logout, current-user access, server-only admin user creation, credential validation, MFA enforcement, and cleanup if database provisioning fails.
+- Added pgTAP tenant/MFA tests, application tests, CI database verification, regulatory design documentation, and the approved draft-to-human-approval decision.
+
+**Database:** `20261201192327_phase_2_auth_tenancy.sql`. No hosted or production database was changed.
+
+**Verification:** Local database reset and seed passed; pgTAP passed 25/25 checks; database schema lint found no errors; Supabase security advisor found no issues; performance advisor found no warnings; ESLint passed; TypeScript passed; Vitest passed 7/7 tests; the Next.js production build passed. A synthetic operator login returned HTTP 200, `/api/auth/me` exposed only assigned RM1, logout returned HTTP 200, five invalid PINs returned 401, and the sixth returned 429. The database was reset afterward to remove the synthetic identity.
+
+**Known gaps:** The approved frontend is not yet wired to these APIs. The two-minute shared-iPad lock screen, staff TOTP enrollment/challenge UI, first-admin bootstrap procedure, and live admin screen remain Phase 2 work. Exact official-record approver roles remain assumed until owner confirmation.
+
+## 2026-12-01 — Codex — Restored the approved v2 frontend as the product UI
+
+**Reason:** The owner clarified that the task is to build a backend for the existing v2 frontend, not create a replacement interface.
+
+**Changes:**
+
+- Removed the temporary Next.js home-page shell and its shell-only UI files.
+- Kept the Supabase clients, authentication proxy foundation, environment validation, health route, tests, CI, and local Supabase configuration.
+- Removed the shell-specific Playwright test and browser CI job; backend linting, type checks, unit tests, and production builds remain in CI.
+- Updated shared project memory, architecture, feature status, decisions, and run instructions so future Codex and Claude work preserves the approved root frontend.
+
+**Database:** No schema or data changes.
+
+**Verification:** ESLint passed; TypeScript passed; Vitest passed 2/2 tests; the Next.js production build passed and contains only `/_not-found` plus `/api/health`; the approved frontend returned HTTP 200 at port 8080 and did not contain the removed `Foundation build` shell.
+
+## 2026-11-30 — Codex — Phase 1 foundation and shared project memory
+
+**Reason:** Begin the production backend rebuild while keeping all work understandable to Codex, Claude, and future contributors.
+
+**Changes:**
+
+- Added cross-agent maintenance rules in `CLAUDE.md` and `AGENTS.md`.
+- Added the canonical feature map, architecture, and decisions record under `docs/`.
+- Scaffolded the production Next.js application in `app/` while preserving the root demo.
+- Added exact, locked dependencies for Supabase SSR, the UI stack, validation, unit testing, and browser testing.
+- Initialized the local Supabase CLI configuration in `supabase/`.
+- Added request-scoped Supabase browser/server/proxy clients and a safe backend health endpoint.
+- Added a temporary Phase 1 app shell, unit test, Playwright smoke test, and CI workflow. The temporary shell was removed on 2026-12-01 after owner clarification.
+
+**Database:** No domain migration was added. Tenancy/auth tables belong to Phase 2.
+
+**Verification:**
+
+- Clean Node 24 Linux container from the committed lockfile: `npm ci` completed with 0 vulnerabilities; ESLint passed; TypeScript passed; Vitest passed 2/2 tests; the Next.js production build completed successfully.
+- Local Playwright Chromium run at the iPad viewport: 1/1 smoke test passed.
+- Local Supabase 3.4.0 stack started successfully on isolated ports `56420–56429`.
+- Disabled the optional local Supabase analytics collector after Vector could not reach Docker Desktop's log socket; database, Auth, Storage, Realtime, Studio, and the Data API remained healthy.
+- Next.js was launched with the generated local publishable key without writing secrets to git. `GET /api/health` returned `200`, `status: ok`, and `supabase: true`; the home page returned `200` and rendered Regions.
+- Windows-local Vitest could not load its downloaded native bundler because of Application Control. The suite was run successfully in the clean Linux/CI environment instead; security controls were not weakened.
+- A later Windows-only repeat of `next build`, after all local Supabase containers were running, exhausted the machine's available Node heap during type checking. The clean Node 24 container build had already passed from the committed lockfile, so no security settings or unrelated containers were changed to force a second local build.
+
+**Known gaps:** No hosted v2 Supabase project, no authentication, no domain tables, and no persistent form submissions yet. These are intentionally deferred by the phased build plan. Remote GitHub Actions has not run until the changes are pushed.

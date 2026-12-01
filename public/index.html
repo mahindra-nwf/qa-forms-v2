@@ -584,7 +584,7 @@ function fieldHtml(f, sec) {
   if (f.type === 'matrix') return matrixHtml(f, sec);
   // a div for photo boxes, so tapping a thumbnail doesn't open the camera; no heading when the label is empty
   const tag = f.type === 'photos' ? 'div' : 'label';
-  return `<${tag} class="field">${f.label ? `<span>${esc(f.label)}${f.required ? ' *' : ''}</span>` : ''}${input(f, f.id)}${hint(f)}</${tag}>`;
+  return `<${tag} class="field">${f.label ? `<span>${esc(f.label)}${f.required ? ' *' : ''}</span>` : ''}${input(f, f.id)}${f.type === 'photos' && f.required ? '<div class="hint">At least one photo is required.</div>' : ''}${hint(f)}</${tag}>`;
 }
 
 // Two-tap delete instead of a confirm() pop-up (some browsers block pop-ups, so the button seemed dead):
@@ -711,8 +711,8 @@ async function renderSheet(url, backHref, backLabel) {
 // The pictures are kept on the form (form.photos) for the save step to upload once it exists.
 function photoSection() {
   return `<section class="photos-section">
-    <h2>Photo of paper log</h2>
-    <div class="hint">Take a photo of the filled-in paper log as a backup. You can add more than one.</div>
+    <h2>Photo of paper log *</h2>
+    <div class="hint">Required during the hybrid paper-and-digital rollout. Take at least one clear photo of the completed paper log; you can add more than one.</div>
     <div class="photo-grid" data-photos></div>
     <div class="addrows">
       <label class="addrow photo-btn">Take photo<input type="file" accept="image/*" capture="environment" hidden></label>

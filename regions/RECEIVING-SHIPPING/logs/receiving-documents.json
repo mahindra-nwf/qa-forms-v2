@@ -9,7 +9,7 @@
     {
       "title": "Document pages",
       "fields": [
-        { "id": "documents", "label": "", "type": "photos", "big": true }
+        { "id": "documents", "label": "", "type": "photos", "big": true, "required": true }
       ]
     },
     {

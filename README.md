@@ -1,6 +1,8 @@
 # qa-forms-v2
 
-Plant QA log sheets, rebuilt from a blank start and grown part by part. The previous app, with its full history, is in `E:\QA forms-v1` (GitHub: mahindra-nwf/qa-forms).
+Plant QA log sheets, rebuilt from a blank start and grown part by part. The retired v1 application is not part of this repository.
+
+AI agents and contributors must start with [`CLAUDE.md`](CLAUDE.md). It links the feature map, architecture, decisions, and required change history shared by Codex and Claude.
 
 ## Run it
 
@@ -9,6 +11,25 @@ node server.js
 ```
 
 Then open http://localhost:8080. Nothing to install.
+
+This root application is the approved v2 product interface. Backend integration must preserve and extend it rather than replace its design.
+
+## Vercel frontend
+
+Vercel builds the approved root interface with `node build-static.js` and publishes `_site/`. The deployed frontend is read-only until the Supabase submission flow is connected; form data entered in the browser is not saved yet.
+
+## Backend foundation
+
+The Next.js and Supabase backend foundation is in `app/`:
+
+```
+cd app
+npm install
+copy .env.example .env.local
+npm run dev
+```
+
+Its safe health endpoint is http://localhost:3000/api/health. There is intentionally no separate home page at port 3000. Local Supabase is configured at the repository root, and the ignored `app/.env.local` connects this workspace to the dedicated hosted `qa-forms` project. See `docs/ARCHITECTURE.md` and `CLAUDE.md` before making changes.
 
 ## Folders
 
