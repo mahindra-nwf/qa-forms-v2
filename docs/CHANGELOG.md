@@ -2,6 +2,20 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-01 — Protected recorded-form admin browser
+
+**Owner decision:** Add an admin dashboard that follows the same region and log-folder structure as the public app but shows recorded, completed forms instead of blank templates. Protect it through Vercel while application login remains deferred.
+
+**Database:** Added immutable `log_records` snapshots and `record_attachments` metadata with tenant-safe foreign keys, idempotency, forced RLS, reviewer-only AAL2 read policies, explicit grants, dashboard indexes, and update/delete protection. No anonymous read or direct client write path was opened.
+
+**Dashboard:** Added a responsive Next.js browser for region → log type → recorded forms → completed form. It renders recorded answers against the exact form-version definition, shows attribution and timestamps, and provides honest empty states where no records exist.
+
+**Protected bridge:** Added the server-only `admin-records` Supabase Edge Function. It validates a random bridge key, reads one facility with Supabase's server credential, and returns no public fallback. Only the hash is present in source; the raw key is stored as an encrypted Vercel environment variable.
+
+**Boundary:** The dashboard browser and immutable storage foundation are implemented. The public form still cannot save, and private attachment upload/viewing, revisions, signatures, approvals, and audit events remain unfinished Phase 4 work.
+
+**Verification:** Local database reset, 62 pgTAP checks, 13 application tests, lint, TypeScript, production build, database lint, and database advisors passed. Hosted deployment verification pending.
+
 ## 2026-12-01 — Approved frontend moved to Vercel
 
 **Owner decision:** Use Vercel as the frontend host while preserving the approved root interface.

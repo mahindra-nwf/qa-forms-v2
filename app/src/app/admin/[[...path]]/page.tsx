@@ -1,0 +1,209 @@
+import Link from "next/link";
+import { connection } from "next/server";
+import { buildAdminHierarchy, loadAdminRecords } from "@/lib/admin/records";
+
+export const instant = false;
+
+type PageProps = {
+  params: Promise<{ path?: string[] }>;
+};
+
+function FolderIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+    </svg>
+  );
+}
+
+function RecordIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5" />
+    </svg>
+  );
+}
+
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat("en-US", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "America/Los_Angeles",
+  }).format(new Date(value));
+}
+
+function formatBytes(value: number) {
+  if (value < 1024) return `${value} B`;
+  if (value < 1024 * 1024) return `${Math.round(value / 1024)} KB`;
+  return `${(value / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function Answer({ value }: { value: unknown }) {
+  if (value === null || value === undefined || value === "") return <span className="blank">Not recorded</span>;
+  if (typeof value === "boolean") return <span>{value ? "Yes" : "No"}</span>;
+  if (typeof value === "string" || typeof value === "number") return <span>{String(value)}</span>;
+  return <pre>{JSON.stringify(value, null, 2)}</pre>;
+}
+
+function RecordedFields({ definition, answers }: { definition: Record<string, unknown>; answers: Record<string, unknown> }) {
+  const sections = Array.isArray(definition.sections) ? definition.sections : [];
+  if (!sections.length) return <Answer value={answers} />;
+
+  return sections.map((section, sectionIndex) => {
+    if (!section || typeof section !== "object") return null;
+    const item = section as { title?: unknown; fields?: unknown };
+    const fields = Array.isArray(item.fields) ? item.fields : [];
+    return (
+      <section className="record-section" key={sectionIndex}>
+        <h2>{typeof item.title === "string" && item.title ? item.title : "Recorded values"}</h2>
+        <div className="answer-grid">
+          {fields.map((field, fieldIndex) => {
+            if (!field || typeof field !== "object") return null;
+            const entry = field as { id?: unknown; label?: unknown };
+            const id = typeof entry.id === "string" ? entry.id : `field-${fieldIndex}`;
+            const label = typeof entry.label === "string" && entry.label ? entry.label : id;
+            return (
+              <div className="answer" key={id}>
+                <dt>{label}</dt>
+                <dd><Answer value={answers[id]} /></dd>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+    );
+  });
+}
+
+export default async function AdminRecordsPage({ params }: PageProps) {
+  await connection();
+  const { path = [] } = await params;
+
+  let data;
+  try {
+    data = await loadAdminRecords();
+  } catch {
+    return (
+      <main className="centered">
+        <div className="notice error">
+          <h1>Recorded forms are unavailable</h1>
+          <p>The protected data connection could not be loaded. No public fallback is used.</p>
+        </div>
+      </main>
+    );
+  }
+
+  const hierarchy = buildAdminHierarchy(data);
+  const [regionCode, formKey, recordId] = path;
+  const region = hierarchy.find((item) => item.code === regionCode);
+  const form = region?.forms.find((item) => item.key === formKey);
+  const record = form?.records.find((item) => item.id === recordId);
+  const recordCount = hierarchy.reduce(
+    (total, item) => total + item.forms.reduce((sum, current) => sum + current.records.length, 0),
+    0,
+  );
+
+  return (
+    <>
+      <a className="skip-link" href="#admin-content">Skip to recorded forms</a>
+      <header className="topbar">
+        <div>
+          <Link href="/admin" className="brand">QA Forms Admin</Link>
+          <span className="protected">Protected</span>
+        </div>
+        <div className="sync">Updated {formatDate(data.generatedAt)}</div>
+      </header>
+      <main className="shell" id="admin-content">
+        <nav className="crumbs" aria-label="Breadcrumb">
+          <Link href="/admin">Recorded forms</Link>
+          {region && <><span>/</span><Link href={`/admin/${region.code}`}>{region.name}</Link></>}
+          {form && <><span>/</span><Link href={`/admin/${region?.code}/${form.key}`}>{form.name}</Link></>}
+          {record && <><span>/</span><span>{formatDate(record.event_at)}</span></>}
+        </nav>
+
+        {!region && (
+          <>
+            <div className="pagehead">
+              <div><h1>Recorded forms</h1><p>Open a region to browse completed and submitted log records.</p></div>
+              <div className="total"><strong>{recordCount}</strong><span>records</span></div>
+            </div>
+            <div className="folder-grid">
+              {hierarchy.map((item) => {
+                const count = item.forms.reduce((sum, current) => sum + current.records.length, 0);
+                return (
+                  <Link className="folder-card" href={`/admin/${item.code}`} key={item.id}>
+                    <span className="folder-icon"><FolderIcon /></span>
+                    <span><strong>{item.name}</strong><small>{item.forms.length} log types · {count} records</small></span>
+                  </Link>
+                );
+              })}
+            </div>
+          </>
+        )}
+
+        {region && !form && (
+          <>
+            <div className="pagehead"><div><h1>{region.name}</h1><p>Select a log type to see its recorded forms.</p></div></div>
+            <div className="folder-grid">
+              {region.forms.map((item) => (
+                <Link className="folder-card" href={`/admin/${region.code}/${item.key}`} key={item.id}>
+                  <span className="folder-icon record"><RecordIcon /></span>
+                  <span><strong>{item.name}</strong><small>{item.code} · {item.records.length} records</small></span>
+                </Link>
+              ))}
+              {!region.forms.length && <div className="notice"><h2>No versioned log types yet</h2><p>This region will appear here as its forms are added to the backend.</p></div>}
+            </div>
+          </>
+        )}
+
+        {region && form && !record && (
+          <>
+            <div className="pagehead">
+              <div><h1>{form.name}</h1><p>{form.code} · newest records first</p></div>
+              <div className="total"><strong>{form.records.length}</strong><span>records</span></div>
+            </div>
+            <div className="record-list">
+              {form.records.map((item) => (
+                <Link className="record-row" href={`/admin/${region.code}/${form.key}/${item.id}`} key={item.id}>
+                  <span className="folder-icon record"><RecordIcon /></span>
+                  <span className="record-main"><strong>{formatDate(item.event_at)}</strong><small>{item.submitted_by_name ?? "Authenticated user"} · Version {item.version?.version ?? "unknown"}</small></span>
+                  <span className={`status ${item.status}`}>{item.status}</span>
+                </Link>
+              ))}
+              {!form.records.length && <div className="notice"><h2>No recorded forms yet</h2><p>The folder is ready. New submissions will appear here after the record-saving flow is connected.</p></div>}
+            </div>
+          </>
+        )}
+
+        {record && form && (
+          <article className="record-view">
+            <div className="record-title">
+              <div><h1>{form.name}</h1><p>{form.code} · Version {record.version?.version ?? "unknown"}</p></div>
+              <span className={`status ${record.status}`}>{record.status}</span>
+            </div>
+            <dl className="record-meta">
+              <div><dt>Event time</dt><dd>{formatDate(record.event_at)}</dd></div>
+              <div><dt>Received</dt><dd>{formatDate(record.received_at)}</dd></div>
+              <div><dt>Recorded by</dt><dd>{record.submitted_by_name ?? "Authenticated user"}</dd></div>
+              <div><dt>Source</dt><dd>{record.source.replace("_", " ")}</dd></div>
+              <div><dt>Record ID</dt><dd className="mono">{record.id}</dd></div>
+            </dl>
+            <RecordedFields definition={record.version?.definition ?? {}} answers={record.answers} />
+            <section className="record-section">
+              <h2>Attachments</h2>
+              {record.attachments.length ? (
+                <ul className="attachment-list">
+                  {record.attachments.map((attachment) => <li key={attachment.id}><RecordIcon /><span><strong>{attachment.file_name}</strong><small>{attachment.content_type} · {formatBytes(attachment.byte_size)}</small></span></li>)}
+                </ul>
+              ) : <p className="blank">No attachment metadata recorded.</p>}
+            </section>
+          </article>
+        )}
+
+        {regionCode && !region && <div className="notice error"><h1>Region not found</h1><p><Link href="/admin">Return to recorded forms</Link></p></div>}
+        {region && formKey && !form && <div className="notice error"><h1>Log type not found</h1><p><Link href={`/admin/${region.code}`}>Return to {region.name}</Link></p></div>}
+        {form && recordId && !record && <div className="notice error"><h1>Record not found</h1><p><Link href={`/admin/${region?.code}/${form.key}`}>Return to {form.name}</Link></p></div>}
+      </main>
+    </>
+  );
+}

@@ -6,6 +6,7 @@ The repository intentionally separates the approved interface from the backend f
 
 - **Approved frontend (repo root):** dependency-free Node server, plain HTML, and JSON form definitions. It remains the product UI baseline at port 8080 locally. Vercel runs `build-static.js` and serves `_site/` as the read-only hosted frontend. Its record storage is not yet production-ready.
 - **Backend foundation (`app/`):** Next.js App Router, strict TypeScript, and Supabase SSR clients. During Phase 1 it exposes backend routes at port 3000 and intentionally has no replacement home page.
+- **Protected admin browser (`app/`):** the first Next.js page mirrors the approved frontend hierarchy as region → log type → recorded forms → completed form. It is deployed as a separate Vercel project with Vercel Authentication on every URL, so the public form site remains unchanged.
 
 This separation prevents backend work from changing the approved interface. Integration must preserve the existing frontend design and behavior while replacing its local JSON persistence in planned phases. Form definitions remain at the repo root until Phase 3 creates the validated form engine and an explicit import path.
 
@@ -22,6 +23,7 @@ This separation prevents backend work from changing the approved interface. Inte
 - **Local development:** Docker-backed Supabase configured by `supabase/config.jsonc`. QA Forms uses the isolated `56420–56429` port range so it does not conflict with the existing NutriLabel local stacks. Optional local analytics collection is disabled because Docker Desktop does not expose the log socket Vector expects; core services are unaffected.
 - **Hosted MVP backend:** the dedicated Northwest Frozen Supabase project `qa-forms` (`fhmcntcvvcwxmikipjgu`) in `us-west-1`. The Phase 2 tenancy migration is deployed there, and `app/.env.local` points to its Data API using a publishable client key. No server secret is stored while login/admin design is deferred. The unrelated NutriLabel projects are outside this application's boundary.
 - **Application hosting:** Vercel project `qa-forms` (`prj_cLFUB1IynTO2U5g8jpXBo9DYlmfq`) hosts the approved root frontend at `https://qa-forms-khaki.vercel.app`. The current release is a direct static deployment of the generated `_site/` output. Automatic deployment from GitHub `main` is pending installation of the Vercel GitHub integration. The hosted interface uses generated JSON snapshots and cannot persist records yet. The integrated Next.js and Supabase submission flow remains planned, and a separate staging Supabase project is still deferred until release preparation.
+- **Admin hosting:** the admin browser is a separate protected Vercel project built from `app/`. It calls the `admin-records` Supabase Edge Function server-to-server with a randomly generated bridge key held only in Vercel encrypted environment variables. Supabase stores only the key hash in deployed function code; the function uses its built-in server secret to read one facility. This temporary bridge is removed when the owner-approved Supabase login is connected.
 - **Staging:** added in Phase 8, before cutover.
 
 ## Security baseline
@@ -53,6 +55,13 @@ This separation prevents backend work from changing the approved interface. Inte
 - Authenticated users receive read-only access through RLS: operators see forms for assigned regions; QA, admins, and auditors require an AAL2 session. Draft form versions are server-only.
 - Receiving Documents is the first published template. Immutable version 1 is retired; published version 2 requires at least one delivery-document photo. The template is classified as internal tracking, has `approval_required = false`, uses `submission_identity = provided_name`, and has `paper_photo_required = false` because it is explicitly a `noPaper` form. A successful save is complete immediately; it does not enter the regulated QA approval workflow. The uploader name is attribution only, not verified identity or an electronic signature.
 - During the hybrid rollout, every digital form that has a paper counterpart sets `paper_photo_required = true` and must include at least one clear photo of the completed paper log. This parallel image does not replace the digital entry's required values, identity, approval, or audit history. Private file storage and server-side upload enforcement remain unconnected until accepted file formats and size limits are selected.
+
+## Recorded forms and admin browsing
+
+- `log_records` stores an immutable submitted snapshot linked to the exact organization, facility, region, form template, and form version. It keeps JSON answers plus typed attribution, event time, server receipt time, source, status, and an idempotency key.
+- `record_attachments` stores immutable attachment metadata and hashes. The private Storage object and signed-view URL are deliberately not implemented until the owner selects accepted file formats and size limits.
+- Database triggers block update and delete on both tables. Authenticated QA, admin, and auditor roles require an AAL2 session and active facility membership to read records through RLS. Anonymous clients receive no table access.
+- The temporary protected dashboard reads through the server-only `admin-records` Edge Function. The public form site cannot call it and still cannot save records. Full submit/revision/signature/audit transactions remain Phase 4 work.
 
 ## Phase 2 identity and region model
 
