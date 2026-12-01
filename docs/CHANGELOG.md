@@ -14,7 +14,9 @@ Newest entries first. Every entry records what changed, why, affected files or s
 
 **Boundary:** The dashboard browser and immutable storage foundation are implemented. The public form still cannot save, and private attachment upload/viewing, revisions, signatures, approvals, and audit events remain unfinished Phase 4 work.
 
-**Verification:** Local database reset, 62 pgTAP checks, 13 application tests, lint, TypeScript, production build, database lint, and database advisors passed. Hosted deployment verification pending.
+**Hosting:** Created the separate Vercel project `qa-forms-admin` (`prj_4KCJAozmESzk9RMoSmaN1qOA7x8Y`) at `https://qa-forms-admin.vercel.app`. Vercel Authentication protects every deployment URL. The server-only bridge URL and key are stored as encrypted/sensitive environment variables; neither is shipped to browser JavaScript.
+
+**Verification:** Local database reset, 62 pgTAP checks, 13 application tests, lint, TypeScript, production build, database lint, and database advisors passed. Hosted migration and Edge Function version 2 are active. Production deployment `dpl_BMRPEjq5GR7TZbbnoESYESXghnfi` reached `READY`; an anonymous request was redirected to Vercel sign-in, while an authenticated fetch loaded region → Receiving Documents → honest empty state. Hosted Supabase reported 0 records, 0 attachment rows, forced RLS on both tables, and no warning-level security, performance, or health issues. Vercel reported no production runtime errors after the live checks.
 
 ## 2026-12-01 — Approved frontend moved to Vercel
 

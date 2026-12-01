@@ -28,7 +28,7 @@ This file is the entry point for every AI agent and human contributor. Claude re
 - Login rule: do not connect, expand, or treat the provisional login routes as final until the owner selects the login experience.
 - Form-engine pilot: hosted Receiving Documents template `receiving-documents`, immutable version 1 retired and version 2 published, assigned to `RECEIVING-SHIPPING`, classified as `internal_tracking`, configured to save without approval, and accepts a required typed uploader name without login. Version 2 requires at least one delivery-document photo.
 - Hybrid rollout rule: every digital form with a paper counterpart requires at least one clear photo of the completed paper log. Forms explicitly marked `noPaper`, including Receiving Documents, do not require a separate paper-log photo. Published definitions are immutable; changes create a new version.
-- Admin record browser: the protected Next.js dashboard mirrors `region → log type → recorded forms → completed form`. Supabase stores immutable record snapshots and attachment metadata, but no public record submission path exists yet; an empty dashboard is expected until Phase 4 saving is connected.
+- Admin record browser: `https://qa-forms-admin.vercel.app` is the separate Vercel-authenticated Next.js dashboard and mirrors `region → log type → recorded forms → completed form`. Supabase stores immutable record snapshots and attachment metadata, but no public record submission path exists yet; an empty dashboard is expected until Phase 4 saving is connected.
 
 ## Phase boundary rule
 
