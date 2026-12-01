@@ -5,7 +5,7 @@ Status values: `working-demo`, `foundation`, `planned`, `blocked`, `retired`.
 | Area | Feature | Status | Current implementation | Planned phase |
 |---|---|---:|---|---:|
 | Navigation | Region and line selection | working-demo | Root `public/index.html` reads region JSON through `server.js`; GitHub Pages uses generated static JSON. | 3 |
-| Hosting | Vercel frontend | foundation | The approved root interface is built as a read-only static site from `main` using `build-static.js`; production URL and deployment verification are recorded in the change log. | 3 |
+| Hosting | Vercel frontend | foundation | The approved root interface is live as a read-only static site at `https://qa-forms-khaki.vercel.app`. Automatic deployment from `main` is pending installation of the Vercel GitHub integration. | 3 |
 | Forms | Existing JSON form definitions | working-demo | Real forms live under `regions/*/logs`, `plant/`, and `forms/samples/`. | 3 |
 | Forms | Paper-sheet and card rendering | working-demo | Root demo renders the approved layouts; entries are not persisted. | 3 |
 | Forms | Validated, versioned form schema | foundation | Receiving Documents is the pilot: version 1 remains immutable and retired; version 2 requires a delivery-document photo. Other field types and forms remain to be added. | 3 |

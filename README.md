@@ -16,7 +16,9 @@ This root application is the approved v2 product interface. Backend integration 
 
 ## Vercel frontend
 
-Vercel builds the approved root interface with `node build-static.js` and publishes `_site/`. The deployed frontend is read-only until the Supabase submission flow is connected; form data entered in the browser is not saved yet.
+Production frontend: https://qa-forms-khaki.vercel.app
+
+`vercel.json` configures Vercel to build the approved root interface with `node build-static.js` and publish `_site/`. The current production release was deployed directly because the Vercel GitHub integration is not installed for this repository; automatic deployment from `main` remains pending. The frontend is read-only until the Supabase submission flow is connected, so form data entered in the browser is not saved yet.
 
 ## Backend foundation
 

@@ -6,11 +6,11 @@ Newest entries first. Every entry records what changed, why, affected files or s
 
 **Owner decision:** Use Vercel as the frontend host while preserving the approved root interface.
 
-**Implementation:** Added `vercel.json` so Vercel runs the existing `build-static.js` generator and publishes `_site/`. The Vercel project is linked to the GitHub `main` branch for future deployments.
+**Implementation:** Added `vercel.json` for the existing `build-static.js` generator and `_site/` output. Created Vercel project `qa-forms` and directly deployed the 222-file static build to `https://qa-forms-khaki.vercel.app`. GitHub linking was attempted but Vercel reported that its GitHub integration is not installed for this repository, so automatic deployments remain pending.
 
 **Boundary:** This is the read-only frontend. Inputs and local photo previews are not durable records until the Supabase submission and private-storage flow is connected.
 
-**Verification:** Pending production deployment and live-browser verification.
+**Verification:** Local static generation and required-file checks passed; 11/11 application tests, lint, and TypeScript checks passed. Vercel production deployment `dpl_9Qrfmk1x1dokyndDShkrABbCjSDM` reached `READY` without an alias error. Live-browser verification loaded all five regions, opened Receiving and Shipping, and opened Receiving Documents with the required-photo message and uploader-name field visible. The Save button remains intentionally disabled because persistence is not connected.
 
 ## 2026-12-01 — Hybrid paper-log photo requirement
 
