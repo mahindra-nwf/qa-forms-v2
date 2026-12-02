@@ -198,7 +198,7 @@ export default async function AdminRecordsPage({ params }: PageProps) {
                       {/* eslint-disable-next-line @next/next/no-img-element -- signed private URLs expire before the image optimizer cache */}
                       <img src={attachment.view_url} alt={`Uploaded document ${attachment.file_name}`} />
                     </a> : <RecordIcon />}
-                    <span><strong>{attachment.file_name}</strong><small>{attachment.content_type} · {formatBytes(attachment.byte_size)}</small></span>
+                    <span><strong>{attachment.file_name}</strong><small>{attachment.field_path} · {attachment.content_type} · {formatBytes(attachment.byte_size)}</small></span>
                   </li>)}
                 </ul>
               ) : <p className="blank">No attachment metadata recorded.</p>}

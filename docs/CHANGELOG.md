@@ -2,6 +2,18 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-01 — Exact row and column identity for attached photos
+
+**Evidence address:** Added immutable `field_path` to regulated upload reservations, regulated revision attachments, and official record attachments while retaining the root `field_id` for grouping. Top-level and paper photos use one-segment paths; repeating-table photos use `tableId.zeroBasedRow.columnId`, so an auditor can distinguish files such as `checks.3.labelPhoto2` instead of seeing only “Checks.”
+
+**Validation and propagation:** Reservation validation now proves that the root is a real table in the exact form version and that the terminal column is published as `photo` or `photos`. Scalar columns and malformed paths are rejected. Revision submission copies the path from the verified reservation; approval copies it to the official attachment through a compatibility trigger that also preserves Receiving Documents.
+
+**Admin and upload service:** `regulated-uploads` accepts `fieldPath` (with simple `fieldId` compatibility for top-level fields). `admin-records` returns the path, and the protected completed-record view displays it next to the filename, media type, and size.
+
+**Files/schema:** `supabase/migrations/20261202022000_attachment_field_paths.sql`, `supabase/tests/regulated_workflow_test.sql`, `supabase/functions/regulated-uploads/index.ts`, `supabase/functions/admin-records/index.ts`, admin application files, and shared project documentation.
+
+**Verification:** A clean local reset applied all fourteen migrations. All 171 pgTAP checks passed, including exact-path columns, valid `checks.0.labelPhoto` reservation, scalar-column and malformed-path rejection, and preservation through final approval. All 20 application tests, ESLint, TypeScript, the Next.js production build, database lint, and all warning-level database advisors passed. Hosted migration `attachment_field_paths` applied successfully with zero workflows/reservations/attachments. Hosted `regulated-uploads` version 3 and `admin-records` version 5 are active. Admin deployment `dpl_3qoUEK6zwhkDvsjNYrSii9ibM5yw` reached `READY` with no alias error; an authenticated protected fetch returned HTTP 200 and the exact five-region/53-log zero-record state, while an unauthenticated request returned HTTP 302 to Vercel sign-in. Hosted Supabase reported all three path columns and no warning-level security, performance, or health issues. No fake production record was created.
+
 ## 2026-12-01 — Authenticated regulated photo upload service
 
 **Narrow authenticated surface:** Added `regulated-uploads` with only `reserve` and `verify` actions. Supabase JWT verification stays enabled, the function calls `auth.getUser` rather than trusting actor ids in request JSON, and the database rechecks membership, workflow ownership/state, and published attachment fields. Only the approved production origin and local frontend origins receive CORS access.

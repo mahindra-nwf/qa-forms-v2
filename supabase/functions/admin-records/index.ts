@@ -49,7 +49,7 @@ Deno.serve(async (request) => {
         get(`form_templates?select=id,key,name,code,category,active&organization_id=eq.${ORGANIZATION_ID}&order=name.asc`),
         get(`form_versions?select=id,form_template_id,version,status,definition&organization_id=eq.${ORGANIZATION_ID}&order=version.desc`),
         get(`log_records?select=id,region_id,form_template_id,form_version_id,status,answers,submitted_by_user_id,submitted_by_name,event_at,received_at,source&facility_id=eq.${FACILITY_ID}&order=received_at.desc&limit=500`),
-        get(`record_attachments?select=id,log_record_id,field_id,storage_path,file_name,content_type,byte_size,sha256,created_at&facility_id=eq.${FACILITY_ID}&order=created_at.asc`),
+        get(`record_attachments?select=id,log_record_id,field_id,field_path,storage_path,file_name,content_type,byte_size,sha256,created_at&facility_id=eq.${FACILITY_ID}&order=created_at.asc`),
         get(`record_workflows?select=id,official_log_record_id,status,created_by_user_id,current_revision_id,created_at,updated_at&facility_id=eq.${FACILITY_ID}&official_log_record_id=not.is.null&order=updated_at.desc&limit=500`),
         get(`facility_memberships?select=user_id&facility_id=eq.${FACILITY_ID}&active=eq.true`),
       ]);

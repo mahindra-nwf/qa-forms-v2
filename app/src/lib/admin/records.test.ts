@@ -58,6 +58,7 @@ const fixture = adminRecordsSchema.parse({
       id: "40000000-0000-0000-0000-000000000030",
       log_record_id: "40000000-0000-0000-0000-000000000001",
       field_id: "documents",
+      field_path: "documents",
       file_name: "delivery.jpg",
       content_type: "image/jpeg",
       byte_size: 1024,
@@ -84,6 +85,9 @@ describe("recorded form hierarchy", () => {
     });
     expect(hierarchy[0].forms[0].records[0].version?.version).toBe(3);
     expect(hierarchy[0].forms[0].records[0].attachments[0].field_id).toBe(
+      "documents",
+    );
+    expect(hierarchy[0].forms[0].records[0].attachments[0].field_path).toBe(
       "documents",
     );
   });

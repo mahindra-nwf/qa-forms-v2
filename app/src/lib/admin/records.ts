@@ -51,6 +51,7 @@ const attachmentSchema = z.object({
   id: databaseId,
   log_record_id: databaseId,
   field_id: z.string(),
+  field_path: z.string(),
   file_name: z.string(),
   content_type: z.string(),
   byte_size: z.number().int().positive(),

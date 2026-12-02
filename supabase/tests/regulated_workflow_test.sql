@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(82);
+SELECT plan(90);
 
 SELECT has_table('public', 'record_workflows', 'record workflows table exists');
 SELECT has_table('public', 'record_revisions', 'record revisions table exists');
@@ -8,6 +8,9 @@ SELECT has_table('public', 'record_reviews', 'record reviews table exists');
 SELECT has_table('public', 'regulated_record_attachments', 'regulated attachments table exists');
 SELECT has_table('public', 'record_audit_events', 'record audit events table exists');
 SELECT has_table('public', 'regulated_upload_reservations', 'regulated upload reservation table exists');
+SELECT has_column('public', 'regulated_upload_reservations', 'field_path', 'upload reservations retain an exact field path');
+SELECT has_column('public', 'regulated_record_attachments', 'field_path', 'revision attachments retain an exact field path');
+SELECT has_column('public', 'record_attachments', 'field_path', 'official attachments retain an exact field path');
 SELECT has_trigger(
   'public',
   'record_workflows',
@@ -509,7 +512,7 @@ SELECT throws_ok(
     repeat('c', 64)
   ),
   '23514',
-  'attachment field is not published for form version: date',
+  'attachment field path is not published for form version: date',
   'attachments cannot be falsely assigned to a scalar form field'
 );
 SELECT is((SELECT count(*) FROM public.record_audit_events), 3::bigint, 'draft create, save, and submit are audited');
@@ -657,6 +660,11 @@ SELECT is(
 );
 SELECT is((SELECT count(*) FROM public.record_signatures), 4::bigint, 'every performed, reviewed, corrected, and approved action has its own signature');
 SELECT is((SELECT count(*) FROM public.record_reviews), 2::bigint, 'both review decisions remain in history');
+SELECT is(
+  (SELECT field_path FROM public.record_attachments),
+  'paperLog',
+  'approval preserves the attachment field path in the official snapshot'
+);
 
 SELECT throws_ok(
   $$UPDATE public.record_revisions SET answers = '{}'::jsonb$$,
@@ -691,5 +699,84 @@ SELECT set_config('request.jwt.claims', '{"sub":"31000000-0000-0000-0000-0000000
 SELECT is((SELECT count(*) FROM public.record_workflows), 1::bigint, 'QA with MFA can read facility workflows');
 
 RESET ROLE;
+
+CREATE TEMPORARY TABLE photo_path_test_state (workflow_id uuid, upload_id uuid);
+INSERT INTO photo_path_test_state (workflow_id)
+SELECT public.save_regulated_draft(
+  null,
+  '10000000-0000-0000-0000-000000000001',
+  '10000000-0000-0000-0000-000000000010',
+  (SELECT id FROM public.regions WHERE organization_id = '10000000-0000-0000-0000-000000000001' AND code = 'RM1'),
+  (SELECT id FROM public.form_templates WHERE key = 'rm1-walmart-packaging-xray-060'),
+  (
+    SELECT version.id FROM public.form_versions version
+    JOIN public.form_templates template ON template.id = version.form_template_id
+    WHERE template.key = 'rm1-walmart-packaging-xray-060' AND version.status = 'published'
+  ),
+  '31000000-0000-0000-0000-000000000001',
+  now(),
+  '{}'::jsonb,
+  0,
+  '43000000-0000-0000-0000-000000000001'
+);
+
+UPDATE photo_path_test_state
+SET upload_id = (
+  SELECT upload_id
+  FROM public.reserve_regulated_upload(
+    workflow_id,
+    '31000000-0000-0000-0000-000000000001',
+    'checks.0.labelPhoto',
+    'form_field',
+    'label.jpg',
+    'image/jpeg',
+    500,
+    repeat('d', 64),
+    '43000000-0000-0000-0000-000000000002'
+  )
+);
+
+SELECT is(
+  (SELECT field_id FROM public.regulated_upload_reservations WHERE id = (SELECT upload_id FROM photo_path_test_state)),
+  'checks',
+  'a table-photo reservation retains the root field id for grouping'
+);
+SELECT is(
+  (SELECT field_path FROM public.regulated_upload_reservations WHERE id = (SELECT upload_id FROM photo_path_test_state)),
+  'checks.0.labelPhoto',
+  'a table-photo reservation identifies its exact row and column'
+);
+SELECT throws_ok(
+  format(
+    'select * from public.reserve_regulated_upload(%L,%L,%L,%L,%L,%L,500,%L,%L)',
+    (SELECT workflow_id FROM photo_path_test_state),
+    '31000000-0000-0000-0000-000000000001',
+    'checks.0.time',
+    'form_field',
+    'not-a-photo.jpg',
+    'image/jpeg',
+    repeat('e', 64),
+    '43000000-0000-0000-0000-000000000003'
+  ),
+  '23514',
+  'attachment field path is not published for form version: checks.0.time',
+  'a scalar table column cannot be used as an attachment path'
+);
+SELECT throws_ok(
+  format(
+    'select * from public.reserve_regulated_upload(%L,%L,%L,%L,%L,%L,500,%L,%L)',
+    (SELECT workflow_id FROM photo_path_test_state),
+    '31000000-0000-0000-0000-000000000001',
+    'checks.labelPhoto',
+    'form_field',
+    'malformed.jpg',
+    'image/jpeg',
+    repeat('e', 64),
+    '43000000-0000-0000-0000-000000000004'
+  ),
+  '23514',
+  'attachment field path is invalid',
+  'table-photo paths must include an explicit numeric row index'
+);
 SELECT * FROM finish();
 ROLLBACK;

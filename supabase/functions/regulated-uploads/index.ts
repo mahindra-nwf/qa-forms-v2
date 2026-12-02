@@ -68,9 +68,10 @@ async function authenticatedUserId(
 }
 
 function validReserveBody(body: Record<string, unknown>) {
+  const fieldPath = String(body.fieldPath ?? body.fieldId ?? "");
   return uuidPattern.test(String(body.workflowId ?? "")) &&
     uuidPattern.test(String(body.idempotencyKey ?? "")) &&
-    typeof body.fieldId === "string" && /^[a-z][a-zA-Z0-9]*$/.test(body.fieldId) &&
+    /^[a-z][a-zA-Z0-9]*(\.[0-9]+\.[a-z][a-zA-Z0-9]*)?$/.test(fieldPath) &&
     ["paper_log", "form_field", "supporting"].includes(String(body.purpose ?? "")) &&
     typeof body.fileName === "string" && body.fileName.trim().length >= 1 && body.fileName.length <= 180 &&
     typeof body.contentType === "string" && supportedImageTypes.has(body.contentType) &&
@@ -126,10 +127,11 @@ Deno.serve(async (request) => {
     if (!validReserveBody(body)) {
       return response(origin, { error: "Upload details are invalid" }, 400);
     }
+    const fieldPath = String(body.fieldPath ?? body.fieldId);
     const { data, error } = await service.client.rpc("reserve_regulated_upload", {
       p_workflow_id: body.workflowId,
       p_actor_user_id: actorUserId,
-      p_field_id: body.fieldId,
+      p_field_id: fieldPath,
       p_purpose: body.purpose,
       p_file_name: body.fileName.trim(),
       p_content_type: body.contentType,
