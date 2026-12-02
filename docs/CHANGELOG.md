@@ -2,6 +2,18 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-01 — Authenticated regulated draft service
+
+**Narrow workflow surface:** Added hosted `regulated-records` with one action, `save-draft`. It creates or updates an attributable non-official regulated draft and deliberately does not expose submit, correction, review, approval, or signature actions while the owner-selected login and reauthentication experience remains deferred.
+
+**Server-derived identity:** The function requires a valid Supabase user token, derives the actor with `auth.getUser`, verifies an active operator/QA/admin facility membership, resolves new drafts from stable region and template keys, and uses the workflow's stored immutable form identity for updates. Organization, actor, region ids, form ids, and published version ids are never accepted from browser claims. The service-only database transaction remains the final authorization and version-validation boundary.
+
+**Conflict and origin safety:** Draft creates require expected revision 0. Updates require the caller's current draft revision, and stale writes return HTTP 409 instead of overwriting another device's changes. Only the production frontend and local development origins receive CORS access. Database errors are translated to limited user-facing messages without returning internal SQL details.
+
+**Files:** `supabase/functions/regulated-records/index.ts`, `supabase/functions/regulated-records/deno.json`, `supabase/functions/_shared/regulated-draft-request.ts`, `app/src/lib/forms/regulated-draft-request.test.ts`, and shared project documentation.
+
+**Verification:** All 30 application tests, ESLint, TypeScript, and the Next.js production build passed. All 171 pgTAP checks passed after a clean local reset. The local Edge runtime loaded the function, and a temporary authenticated operator created revision 1, advanced it to revision 2, and received HTTP 409 for a stale retry; the local database was reset afterward. Hosted `regulated-records` version 1 is `ACTIVE` with JWT verification enabled. Live probes returned HTTP 204 for approved-origin preflight, 401 without authentication, and 403 for an unapproved origin. Hosted Supabase retained zero workflows, revisions, and upload reservations; no production record was created.
+
 ## 2026-12-01 — Canonical frontend submission snapshots for all forms
 
 **Form-to-backend bridge:** Added one dependency-free collector for every current JSON form definition. It produces a canonical answer snapshot for scalar fields, fixed and repeating table rows, row types, and matrix marks while keeping photo evidence separate from answers. Blank dynamic rows and unchecked-only rows are omitted; fixed rows remain present so the database can enforce the exact published form version.
