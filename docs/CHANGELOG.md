@@ -12,7 +12,7 @@ Newest entries first. Every entry records what changed, why, affected files or s
 
 **Files:** `supabase/functions/admin-records/index.ts`, `app/src/lib/admin/records.ts`, `app/src/lib/admin/records.test.ts`, `app/src/app/admin/[[...path]]/page.tsx`, `app/src/app/globals.css`, and shared documentation.
 
-**Verification:** All 16 application tests, ESLint, TypeScript, and the Next.js production build passed. The admin payload test verifies that an authenticated user's display name and exact revision history are bound to the official record. Deployment and live protected checks are recorded when this release is finalized.
+**Verification:** All 16 application tests, ESLint, TypeScript, and the Next.js production build passed. The admin payload test verifies that an authenticated user's display name and exact revision history are bound to the official record. Hosted `admin-records` version 4 is active. Vercel deployment `dpl_HGx8nyTGZqVMMzJgJcm4M7CsjdwY` reached `READY` with no alias error. An authenticated protected fetch returned HTTP 200 and the exact five-region/53-log catalog with an honest zero-record state; an unauthenticated request returned HTTP 302 to Vercel SSO. No fake production record was created to simulate a history.
 
 ## 2026-12-01 — Regulated draft, revision, signature, and approval foundation
 
