@@ -2,6 +2,20 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-01 — Regulated draft, revision, signature, and approval foundation
+
+**Owner rules implemented:** Regulated records save first as attributable non-official drafts and become official only after human approval. The creator cannot approve the same revision. An approver may correct a rejected revision, but a different authorized QA/admin must approve that correction. Approved records are not editable while the post-approval amendment policy remains deferred.
+
+**Workflow:** Added a regulated lifecycle header, append-only revision snapshots, per-revision signatures, review decisions, revision-bound attachment metadata, and append-only audit events. Draft save, initial submit, correction, and review/approval run as database transactions with organization-scoped idempotency and expected-revision conflict checks.
+
+**Integrity:** Every revision carries `sha256(previous_hash || canonical_revision_json)` and the server-only verifier recomputes the full chain. Submission requires the template's hybrid paper-log photo. Fresh reauthentication must be within 60 seconds. Published revision evidence cannot be updated or deleted. Final approval atomically creates the immutable `log_records` snapshot already used by the admin browser.
+
+**Security boundary:** All workflow tables use forced RLS and explicit grants. Creators can read their own records; QA/admin/auditor facility access requires AAL2. Authenticated browsers cannot execute any write or chain-verification transaction; the future login/API layer must authenticate, reauthenticate, verify uploaded objects, and then call the service-only functions.
+
+**Files/schema:** `supabase/migrations/20261202004050_regulated_record_workflow.sql`, `supabase/tests/regulated_workflow_test.sql`, and shared project documentation.
+
+**Verification:** A clean local reset applied all eleven migrations. All 134 pgTAP checks passed, including idempotent retry, stale-write rejection, required paper photo, rejection/correction history, independent approval, signature separation, immutable evidence, SHA-256 chain verification, RLS, and MFA visibility. All 15 application tests, ESLint, TypeScript, the Next.js production build, static generation, database lint, and all warning-level database advisors passed. Hosted checks are recorded when this foundation release is deployed.
+
 ## 2026-12-01 — Complete five-region form catalog
 
 **Owner direction:** Continue building the whole application after the Receiving Documents vertical slice. Expand the reusable form engine without redesigning the approved frontend or opening incomplete regulated submissions.
