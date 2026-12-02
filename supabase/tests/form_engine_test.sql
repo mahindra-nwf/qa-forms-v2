@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(22);
+SELECT plan(26);
 
 SELECT has_table('public', 'form_templates', 'form templates table exists');
 SELECT has_table('public', 'form_versions', 'form versions table exists');
@@ -9,6 +9,30 @@ SELECT is(
   (SELECT count(*) FROM public.form_templates WHERE key = 'receiving-documents'),
   1::bigint,
   'Receiving Documents template is configured'
+);
+SELECT is(
+  (
+    SELECT count(*)
+    FROM public.regions
+    WHERE organization_id = '10000000-0000-0000-0000-000000000001'
+  ),
+  5::bigint,
+  'all five frontend regions are configured'
+);
+SELECT is(
+  (SELECT count(*) FROM public.form_templates),
+  53::bigint,
+  'all 53 frontend logs have stable templates'
+);
+SELECT is(
+  (SELECT count(*) FROM public.region_form_assignments),
+  53::bigint,
+  'every frontend log is assigned to its region'
+);
+SELECT is(
+  (SELECT count(*) FROM public.form_versions WHERE status = 'published'),
+  53::bigint,
+  'every template has one published version'
 );
 SELECT is(
   (
@@ -273,9 +297,9 @@ SELECT set_config(
   true
 );
 
-SELECT is((SELECT count(*) FROM public.form_templates), 1::bigint, 'operator sees one assigned template');
-SELECT is((SELECT count(*) FROM public.form_versions), 3::bigint, 'operator sees published and retired assigned versions');
-SELECT is((SELECT count(*) FROM public.region_form_assignments), 1::bigint, 'operator sees one region form assignment');
+SELECT is((SELECT count(*) FROM public.form_templates), 5::bigint, 'operator sees the five templates assigned to Receiving and Shipping');
+SELECT is((SELECT count(*) FROM public.form_versions), 7::bigint, 'operator sees published and retired versions for assigned forms');
+SELECT is((SELECT count(*) FROM public.region_form_assignments), 5::bigint, 'operator sees five Receiving and Shipping assignments');
 SELECT is(
   (SELECT count(*) FROM public.form_templates WHERE key = 'other-tenant-form'),
   0::bigint,

@@ -17,7 +17,7 @@ This file is the entry point for every AI agent and human contributor. Claude re
 
 ## Current state
 
-- Current phase: **Phase 4 in progress — Receiving & Shipping / Receiving Documents has the first complete save-and-private-photo path; regulated submission, revisions, signatures, and login remain unfinished**.
+- Current phase: **Phase 4 in progress — all 53 current logs have validated, immutable catalog versions; Receiving Documents has the first complete save-and-private-photo path; regulated submission, revisions, signatures, and login remain unfinished**.
 - Approved frontend: root `server.js` + `public/` + JSON files under `regions/`, `plant/`, and `forms/`. This is the product UI baseline and must be extended, not visually replaced.
 - Backend foundation: `app/`, a Next.js App Router service with strict TypeScript, Supabase clients, health/auth/admin routes, and no replacement home page.
 - Backend platform: Supabase. Local development configuration is under `supabase/`. Hosted project: `qa-forms`, reference `fhmcntcvvcwxmikipjgu`, region `us-west-1`. Do not use or modify the unrelated NutriLabel projects for this application.
@@ -27,6 +27,7 @@ This file is the entry point for every AI agent and human contributor. Claude re
 - Regulatory design baseline: `docs/REGULATORY_FOUNDATION.md`.
 - Login rule: do not connect, expand, or treat the provisional login routes as final until the owner selects the login experience.
 - Form-engine pilot: hosted Receiving Documents template `receiving-documents`, immutable versions 1 and 2 retired and version 3 published, assigned to `RECEIVING-SHIPPING`, classified as `internal_tracking`, configured to save without approval, and accepts a required typed uploader name without login. Version 3 requires 1–10 JPEG, PNG, HEIC, or HEIF delivery-document photos, no larger than 6 MB each.
+- Form catalog: the shared strict schema accepts all 13 field types used by the 53 current `regions/*/logs/*.json` definitions and rejects unknown field types or broken table-layout references. The catalog generator publishes the other 52 definitions as regulated, approval-required, authenticated-user templates with required hybrid paper-log photos; these controls are conservative until each record category is formally mapped.
 - Hybrid rollout rule: every digital form with a paper counterpart requires at least one clear photo of the completed paper log. Forms explicitly marked `noPaper`, including Receiving Documents, do not require a separate paper-log photo. Published definitions are immutable; changes create a new version.
 - Admin record browser: `https://qa-forms-admin.vercel.app` is the separate Vercel-authenticated Next.js dashboard and mirrors `region → log type → recorded forms → completed form`. Receiving Documents saves now create immutable snapshots and private attachments that appear here with short-lived photo links. Other forms are not connected to persistence yet.
 

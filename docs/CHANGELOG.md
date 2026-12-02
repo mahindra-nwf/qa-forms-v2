@@ -2,6 +2,20 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-01 — Complete five-region form catalog
+
+**Owner direction:** Continue building the whole application after the Receiving Documents vertical slice. Expand the reusable form engine without redesigning the approved frontend or opening incomplete regulated submissions.
+
+**Shared schema:** Expanded the strict Zod form-definition boundary from two pilot fields to all 13 field types currently used by the frontend. It validates nested tables, row types, layout clusters, matrices, notes, information blocks, and table-column references while rejecting unknown types and keys. The acceptance test loads all 53 files under `regions/*/logs/*.json`.
+
+**Catalog:** Added a reproducible catalog generator and migration. The migration represents all five frontend regions, 53 stable templates, 53 region assignments, and one current immutable published version per template. Receiving Documents keeps its existing key and three-version history. The other 52 templates use the conservative regulated defaults: authenticated attribution, approval required, and a required hybrid paper-log photo. Their saving path remains disabled until the regulated workflow and owner-selected login are complete.
+
+**Database model:** Extended template scope to preserve the frontend's existing `product` scope as well as `line` and `facility`. Missing display-order and category metadata use deterministic catalog-only fallbacks; the immutable JSON definitions remain byte-for-byte equivalent as parsed data.
+
+**Files/schema:** `app/src/lib/forms/schema.ts`, `app/src/lib/forms/schema.test.ts`, `scripts/generate-form-catalog.mjs`, `supabase/migrations/20261202003348_publish_form_catalog.sql`, `supabase/tests/form_engine_test.sql`, `supabase/tests/tenancy_rls_test.sql`, and shared project documentation.
+
+**Verification:** Local database reset applied all ten migrations. All 81 pgTAP checks passed, including five-region/53-template/53-assignment counts, version immutability, RLS isolation, and MFA rules. All 15 application tests passed, including the six form-schema checks across all 53 definitions. ESLint, TypeScript, the Next.js production build, static generation, database lint, and all warning-level database advisors passed. Hosted checks are recorded when this catalog release is deployed.
+
 ## 2026-12-01 — Receiving Documents end-to-end save and private photos
 
 **Owner direction:** Build the whole application. Work proceeds as complete vertical slices so each stage is usable and testable before the same engine expands across the remaining 52 log definitions.

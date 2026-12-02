@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -21,6 +21,33 @@ const receivingDocuments = JSON.parse(
 );
 
 describe("formDefinitionSchema", () => {
+  it("accepts every existing log definition", () => {
+    const regionsDirectory = resolve(process.cwd(), "..", "regions");
+    const definitions = readdirSync(regionsDirectory, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .flatMap((region) => {
+        const logsDirectory = resolve(regionsDirectory, region.name, "logs");
+
+        return readdirSync(logsDirectory)
+          .filter((fileName) => fileName.endsWith(".json"))
+          .map((fileName) => ({
+            path: `${region.name}/${fileName}`,
+            definition: JSON.parse(
+              readFileSync(resolve(logsDirectory, fileName), "utf8"),
+            ),
+          }));
+      });
+
+    expect(definitions).toHaveLength(53);
+
+    for (const { path, definition } of definitions) {
+      expect(
+        formDefinitionSchema.safeParse(definition),
+        `${path} must match the shared form schema`,
+      ).toMatchObject({ success: true });
+    }
+  });
+
   it("accepts the existing Receiving Documents definition", () => {
     expect(receivingDocumentsDefinitionSchema.parse(receivingDocuments)).toEqual(
       receivingDocuments,

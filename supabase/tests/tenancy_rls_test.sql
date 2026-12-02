@@ -58,12 +58,15 @@ VALUES
   ('20000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000010', '30000000-0000-0000-0000-000000000003', 'admin');
 
 INSERT INTO public.region_assignments (organization_id, facility_id, region_id, user_id)
-VALUES (
-  '10000000-0000-0000-0000-000000000001',
-  '10000000-0000-0000-0000-000000000010',
-  '10000000-0000-0000-0000-000000000101',
-  '30000000-0000-0000-0000-000000000001'
-);
+SELECT
+  region.organization_id,
+  region.facility_id,
+  region.id,
+  '30000000-0000-0000-0000-000000000001'::uuid
+FROM public.regions region
+WHERE region.organization_id = '10000000-0000-0000-0000-000000000001'
+  AND region.facility_id = '10000000-0000-0000-0000-000000000010'
+  AND region.code = 'RM1';
 
 SET LOCAL ROLE authenticated;
 SELECT set_config(
