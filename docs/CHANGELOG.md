@@ -2,6 +2,18 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-01 — Exact-version validation for regulated answers
+
+**Integrity boundary:** Added database-enforced validation for every regulated draft and submitted/corrected answer snapshot. Drafts remain partially fillable but reject unknown fields and invalid supplied values. Complete revisions additionally require every published required field, required table value, and fixed inspection row from the exact immutable `form_version_id`.
+
+**Field coverage:** Validation covers text, dates, 24-hour times, finite numbers, booleans, published select/pass-fail options, table columns and row types, and canonical matrix marks/readings/initials. Display-only and photo fields cannot be embedded in answer JSON. Regulated form-field attachments must point to a published top-level photo field or a table that contains a photo column; paper-log attachments retain their dedicated `paperLog` identity.
+
+**Enforcement:** Triggers run on workflow draft writes, immutable revision inserts, and regulated attachment inserts. The validator itself remains unavailable to authenticated browser roles; service code can call it for early feedback, but trigger enforcement does not depend on the caller remembering to do so.
+
+**Files/schema:** `supabase/migrations/20261202011800_validate_regulated_form_answers.sql`, `supabase/tests/regulated_workflow_test.sql`, and shared project documentation.
+
+**Verification:** A clean local database reset applied all twelve migrations. All 148 pgTAP checks passed, including partial drafts, exact-version unknown-field rejection, required submission data, real calendar dates, published options, fixed rows, matrix marks, validator privileges, trigger presence, and attachment field binding. All 16 application tests, ESLint, TypeScript, and the Next.js production build passed. Database lint reported no errors or warnings, and all warning-level database advisors passed. Hosted migration `validate_regulated_form_answers` applied successfully. Hosted Supabase confirmed the validator, all three enforcement triggers, authenticated-client denial, service-role access, zero workflow/revision rows, and no warning-level security, performance, or health issues.
+
 ## 2026-12-01 — Full regulated history in protected admin records
 
 **Admin record detail:** Extended the existing completed-form view to show the full regulated history when an official snapshot came through the approval workflow. Each immutable revision shows its complete answer snapshot, actor, event time, origin, correction reason, prior hash, and revision hash. Separate evidence lists show review decisions, per-revision signatures, and the chronological audit trail.

@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(53);
+SELECT plan(67);
 
 SELECT has_table('public', 'record_workflows', 'record workflows table exists');
 SELECT has_table('public', 'record_revisions', 'record revisions table exists');
@@ -7,6 +7,24 @@ SELECT has_table('public', 'record_signatures', 'record signatures table exists'
 SELECT has_table('public', 'record_reviews', 'record reviews table exists');
 SELECT has_table('public', 'regulated_record_attachments', 'regulated attachments table exists');
 SELECT has_table('public', 'record_audit_events', 'record audit events table exists');
+SELECT has_trigger(
+  'public',
+  'record_workflows',
+  'validate_workflow_draft_answers_trigger',
+  'draft answer validation is enforced by the database'
+);
+SELECT has_trigger(
+  'public',
+  'record_revisions',
+  'validate_submitted_revision_answers_trigger',
+  'submitted answer validation is enforced by the database'
+);
+SELECT has_trigger(
+  'public',
+  'regulated_record_attachments',
+  'validate_regulated_attachment_field_trigger',
+  'regulated attachment fields are checked against the form version'
+);
 
 SELECT ok(
   (
@@ -66,6 +84,104 @@ SELECT ok(
   has_function_privilege('service_role', 'public.verify_regulated_revision_chain(uuid)', 'EXECUTE'),
   'service role can verify the revision hash chain'
 );
+SELECT ok(
+  NOT has_function_privilege('authenticated', 'public.assert_form_answers_match_version(uuid,jsonb,boolean)', 'EXECUTE'),
+  'authenticated clients cannot call the form answer validator directly'
+);
+SELECT ok(
+  has_function_privilege('service_role', 'public.assert_form_answers_match_version(uuid,jsonb,boolean)', 'EXECUTE'),
+  'service code can validate an answer snapshot before a write'
+);
+
+CREATE TEMPORARY TABLE form_validation_versions AS
+SELECT
+  template.key,
+  version.id
+FROM public.form_templates template
+JOIN public.form_versions version ON version.form_template_id = template.id
+WHERE version.status = 'published'
+  AND template.key IN (
+    'rm1-label-sign-out-091',
+    'floater-daily-ssop-inspection-056a',
+    'floater-daily-ssop-inspection-056b'
+  );
+
+SELECT lives_ok(
+  format(
+    'select public.assert_form_answers_match_version(%L,%L::jsonb,false)',
+    (SELECT id FROM form_validation_versions WHERE key = 'rm1-label-sign-out-091'),
+    '{}'
+  ),
+  'an incomplete draft may omit required answers'
+);
+SELECT throws_ok(
+  format(
+    'select public.assert_form_answers_match_version(%L,%L::jsonb,false)',
+    (SELECT id FROM form_validation_versions WHERE key = 'rm1-label-sign-out-091'),
+    '{"notAField":"value"}'
+  ),
+  '23514',
+  'unknown or non-answer form field: notAField',
+  'drafts reject fields outside the exact published version'
+);
+SELECT throws_ok(
+  format(
+    'select public.assert_form_answers_match_version(%L,%L::jsonb,true)',
+    (SELECT id FROM form_validation_versions WHERE key = 'rm1-label-sign-out-091'),
+    '{}'
+  ),
+  '23514',
+  'required form field is missing: date',
+  'complete snapshots require every published required field'
+);
+SELECT lives_ok(
+  format(
+    'select public.assert_form_answers_match_version(%L,%L::jsonb,true)',
+    (SELECT id FROM form_validation_versions WHERE key = 'rm1-label-sign-out-091'),
+    '{"date":"2026-12-01","labels":[{"masterLabel":"Y","timeOut":"13:45"}]}'
+  ),
+  'a complete snapshot accepts valid scalar and table values'
+);
+SELECT throws_ok(
+  format(
+    'select public.assert_form_answers_match_version(%L,%L::jsonb,true)',
+    (SELECT id FROM form_validation_versions WHERE key = 'rm1-label-sign-out-091'),
+    '{"date":"2026-02-30"}'
+  ),
+  '23514',
+  'date must be a date in YYYY-MM-DD format',
+  'date answers must use the published machine-readable format'
+);
+SELECT throws_ok(
+  format(
+    'select public.assert_form_answers_match_version(%L,%L::jsonb,true)',
+    (SELECT id FROM form_validation_versions WHERE key = 'rm1-label-sign-out-091'),
+    '{"date":"2026-12-01","labels":[{"masterLabel":"Maybe"}]}'
+  ),
+  '23514',
+  'labels[1].masterLabel must use a published option',
+  'table select and pass-fail values cannot invent new options'
+);
+SELECT throws_ok(
+  format(
+    'select public.assert_form_answers_match_version(%L,%L::jsonb,true)',
+    (SELECT id FROM form_validation_versions WHERE key = 'floater-daily-ssop-inspection-056b'),
+    '{"preop":[{"result":"Accept"}]}'
+  ),
+  '23514',
+  'table preop must contain exactly 4 fixed rows',
+  'fixed-row evidence cannot silently omit published inspection items'
+);
+SELECT throws_ok(
+  format(
+    'select public.assert_form_answers_match_version(%L,%L::jsonb,false)',
+    (SELECT id FROM form_validation_versions WHERE key = 'floater-daily-ssop-inspection-056a'),
+    '{"preop":{"a":{"rice":"yes"}}}'
+  ),
+  '23514',
+  'invalid matrix mark: preop.a.rice',
+  'matrix marks use the canonical checked or attention values'
+);
 
 INSERT INTO auth.users (
   id, aud, role, email, raw_app_meta_data, raw_user_meta_data,
@@ -113,17 +229,17 @@ SELECT public.save_regulated_draft(
   '10000000-0000-0000-0000-000000000001',
   '10000000-0000-0000-0000-000000000010',
   (SELECT id FROM public.regions WHERE organization_id = '10000000-0000-0000-0000-000000000001' AND code = 'RM1'),
-  (SELECT id FROM public.form_templates WHERE key = 'rm1-walmart-packaging-xray-060'),
+  (SELECT id FROM public.form_templates WHERE key = 'rm1-label-sign-out-091'),
   (
     SELECT version.id
     FROM public.form_versions version
     JOIN public.form_templates template ON template.id = version.form_template_id
-    WHERE template.key = 'rm1-walmart-packaging-xray-060'
+    WHERE template.key = 'rm1-label-sign-out-091'
       AND version.status = 'published'
   ),
   '31000000-0000-0000-0000-000000000001',
   now(),
-  '{"temperature":40}'::jsonb,
+  '{}'::jsonb,
   0,
   '41000000-0000-0000-0000-000000000001'
 );
@@ -145,15 +261,15 @@ SELECT is(
     '10000000-0000-0000-0000-000000000001',
     '10000000-0000-0000-0000-000000000010',
     (SELECT id FROM public.regions WHERE organization_id = '10000000-0000-0000-0000-000000000001' AND code = 'RM1'),
-    (SELECT id FROM public.form_templates WHERE key = 'rm1-walmart-packaging-xray-060'),
+    (SELECT id FROM public.form_templates WHERE key = 'rm1-label-sign-out-091'),
     (
       SELECT version.id FROM public.form_versions version
       JOIN public.form_templates template ON template.id = version.form_template_id
-      WHERE template.key = 'rm1-walmart-packaging-xray-060' AND version.status = 'published'
+      WHERE template.key = 'rm1-label-sign-out-091' AND version.status = 'published'
     ),
     '31000000-0000-0000-0000-000000000001',
     now(),
-    '{"temperature":999}'::jsonb,
+    '{"date":"2026-12-01"}'::jsonb,
     0,
     '41000000-0000-0000-0000-000000000001'
   ),
@@ -173,14 +289,14 @@ SELECT throws_ok(
     '10000000-0000-0000-0000-000000000001',
     '10000000-0000-0000-0000-000000000010',
     (SELECT id FROM public.regions WHERE organization_id = '10000000-0000-0000-0000-000000000001' AND code = 'RM1'),
-    (SELECT id FROM public.form_templates WHERE key = 'rm1-walmart-packaging-xray-060'),
+    (SELECT id FROM public.form_templates WHERE key = 'rm1-label-sign-out-091'),
     (
       SELECT version.id FROM public.form_versions version
       JOIN public.form_templates template ON template.id = version.form_template_id
-      WHERE template.key = 'rm1-walmart-packaging-xray-060' AND version.status = 'published'
+      WHERE template.key = 'rm1-label-sign-out-091' AND version.status = 'published'
     ),
     '31000000-0000-0000-0000-000000000001',
-    '{"temperature":41}',
+    '{"date":"2026-12-01"}',
     '41000000-0000-0000-0000-000000000002'
   ),
   '40001',
@@ -193,15 +309,15 @@ SELECT public.save_regulated_draft(
   '10000000-0000-0000-0000-000000000001',
   '10000000-0000-0000-0000-000000000010',
   (SELECT id FROM public.regions WHERE organization_id = '10000000-0000-0000-0000-000000000001' AND code = 'RM1'),
-  (SELECT id FROM public.form_templates WHERE key = 'rm1-walmart-packaging-xray-060'),
+  (SELECT id FROM public.form_templates WHERE key = 'rm1-label-sign-out-091'),
   (
     SELECT version.id FROM public.form_versions version
     JOIN public.form_templates template ON template.id = version.form_template_id
-    WHERE template.key = 'rm1-walmart-packaging-xray-060' AND version.status = 'published'
+    WHERE template.key = 'rm1-label-sign-out-091' AND version.status = 'published'
   ),
   '31000000-0000-0000-0000-000000000001',
   now(),
-  '{"temperature":40,"lot":"A1"}'::jsonb,
+  '{"date":"2026-12-01"}'::jsonb,
   1,
   '41000000-0000-0000-0000-000000000003'
 );
@@ -258,6 +374,24 @@ SELECT is(
   'initial revision has a fresh performed-by signature'
 );
 SELECT is((SELECT count(*) FROM public.regulated_record_attachments), 1::bigint, 'paper photo metadata is bound to the revision');
+SELECT throws_ok(
+  format(
+    'insert into public.regulated_record_attachments (organization_id,facility_id,workflow_id,revision_id,field_id,purpose,storage_path,file_name,content_type,byte_size,sha256) values (%L,%L,%L,%L,%L,%L,%L,%L,%L,100,%L)',
+    '10000000-0000-0000-0000-000000000001',
+    '10000000-0000-0000-0000-000000000010',
+    (SELECT workflow_id FROM workflow_test_state),
+    (SELECT initial_revision_id FROM workflow_test_state),
+    'date',
+    'form_field',
+    '10000000-0000-0000-0000-000000000001/10000000-0000-0000-0000-000000000010/regulated/invalid.jpg',
+    'invalid.jpg',
+    'image/jpeg',
+    repeat('c', 64)
+  ),
+  '23514',
+  'attachment field is not published for form version: date',
+  'attachments cannot be falsely assigned to a scalar form field'
+);
 SELECT is((SELECT count(*) FROM public.record_audit_events), 3::bigint, 'draft create, save, and submit are audited');
 SELECT ok(
   public.verify_regulated_revision_chain((SELECT workflow_id FROM workflow_test_state)),
@@ -270,7 +404,7 @@ SELECT is(
     (SELECT initial_revision_id FROM workflow_test_state),
     '31000000-0000-0000-0000-000000000002',
     'needs_correction',
-    'Correct the recorded temperature.',
+    'Correct the recorded date.',
     '41000000-0000-0000-0000-000000000006',
     now()
   ),
@@ -295,7 +429,7 @@ SET correction_revision_id = public.submit_regulated_correction(
   '31000000-0000-0000-0000-000000000002',
   1,
   now(),
-  '{"temperature":41,"lot":"A1"}'::jsonb,
+  '{"date":"2026-12-02"}'::jsonb,
   'Corrected the transcription from the paper log.',
   '41000000-0000-0000-0000-000000000007',
   now(),
@@ -358,8 +492,8 @@ SELECT ok(
   'approval creates the immutable admin record snapshot'
 );
 SELECT is(
-  (SELECT (answers ->> 'temperature')::integer FROM public.log_records),
-  41,
+  (SELECT answers ->> 'date' FROM public.log_records),
+  '2026-12-02',
   'official snapshot contains the approved corrected answer'
 );
 SELECT is((SELECT count(*) FROM public.record_signatures), 4::bigint, 'every performed, reviewed, corrected, and approved action has its own signature');
