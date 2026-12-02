@@ -13,6 +13,12 @@ export type RegulatedDraftRequest = {
   answers: Record<string, unknown>;
 };
 
+export type RegulatedDraftReadRequest = {
+  action: "list-drafts" | "get-draft";
+  facilityId: string;
+  workflowId: string | null;
+};
+
 export function parseRegulatedDraftRequest(value: unknown): RegulatedDraftRequest | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const body = value as Record<string, unknown>;
@@ -49,4 +55,18 @@ export function parseRegulatedDraftRequest(value: unknown): RegulatedDraftReques
     eventAt,
     answers: answers as Record<string, unknown>,
   };
+}
+
+export function parseRegulatedDraftReadRequest(value: unknown): RegulatedDraftReadRequest | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const body = value as Record<string, unknown>;
+  if (body.action !== "list-drafts" && body.action !== "get-draft") return null;
+
+  const facilityId = String(body.facilityId ?? "");
+  const workflowId = body.workflowId == null ? null : String(body.workflowId);
+  if (!uuidPattern.test(facilityId)) return null;
+  if (body.action === "get-draft" && (!workflowId || !uuidPattern.test(workflowId))) return null;
+  if (body.action === "list-drafts" && workflowId !== null) return null;
+
+  return { action: body.action, facilityId, workflowId };
 }

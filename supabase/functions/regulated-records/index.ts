@@ -1,6 +1,9 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "@supabase/supabase-js";
-import { parseRegulatedDraftRequest } from "../_shared/regulated-draft-request.ts";
+import {
+  parseRegulatedDraftReadRequest,
+  parseRegulatedDraftRequest,
+} from "../_shared/regulated-draft-request.ts";
 
 const allowedOrigins = new Set([
   "https://qa-forms-khaki.vercel.app",
@@ -81,19 +84,103 @@ Deno.serve(async (request) => {
   } catch {
     return response(origin, { error: "Request must be valid JSON" }, 400);
   }
-  const body = parseRegulatedDraftRequest(requestBody);
-  if (!body) return response(origin, { error: "Draft details are invalid" }, 400);
+  const draftRequest = parseRegulatedDraftRequest(requestBody);
+  const readRequest = parseRegulatedDraftReadRequest(requestBody);
+  if (!draftRequest && !readRequest) {
+    return response(origin, { error: "Draft details are invalid" }, 400);
+  }
+  const facilityId = (draftRequest ?? readRequest)!.facilityId;
 
   const membership = await client
     .from("facility_memberships")
     .select("organization_id,facility_id")
-    .eq("facility_id", body.facilityId)
+    .eq("facility_id", facilityId)
     .eq("user_id", actorUserId)
     .eq("active", true)
     .in("role", ["operator", "qa", "admin"])
     .maybeSingle<{ organization_id: string; facility_id: string }>();
   if (membership.error) return databaseError(origin, membership.error);
   if (!membership.data) return response(origin, { error: "You do not have access to this facility" }, 403);
+
+  if (readRequest?.action === "list-drafts") {
+    const result = await client
+      .from("record_workflows")
+      .select("id,region_id,form_template_id,form_version_id,event_at,draft_revision,updated_at")
+      .eq("organization_id", membership.data.organization_id)
+      .eq("facility_id", membership.data.facility_id)
+      .eq("created_by_user_id", actorUserId)
+      .eq("status", "draft")
+      .order("updated_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(101);
+    if (result.error) return databaseError(origin, result.error);
+
+    const resultRows = result.data ?? [];
+    const rows = resultRows.slice(0, 100);
+    const regionIds = [...new Set(rows.map((row) => row.region_id))];
+    const templateIds = [...new Set(rows.map((row) => row.form_template_id))];
+    const [regions, templates] = await Promise.all([
+      regionIds.length
+        ? client.from("regions").select("id,code,name").in("id", regionIds)
+        : Promise.resolve({ data: [], error: null }),
+      templateIds.length
+        ? client.from("form_templates").select("id,key,name,code,category").in("id", templateIds)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+    if (regions.error) return databaseError(origin, regions.error);
+    if (templates.error) return databaseError(origin, templates.error);
+    const regionById = new Map(regions.data.map((region) => [region.id, region]));
+    const templateById = new Map(templates.data.map((template) => [template.id, template]));
+
+    return response(origin, {
+      drafts: rows.map((row) => ({
+        workflowId: row.id,
+        draftRevision: row.draft_revision,
+        eventAt: row.event_at,
+        savedAt: row.updated_at,
+        formVersionId: row.form_version_id,
+        region: regionById.get(row.region_id) ?? null,
+        template: templateById.get(row.form_template_id) ?? null,
+      })),
+      hasMore: resultRows.length > 100,
+    });
+  }
+
+  if (readRequest?.action === "get-draft") {
+    const workflow = await client
+      .from("record_workflows")
+      .select("id,region_id,form_template_id,form_version_id,event_at,draft_answers,draft_revision,updated_at")
+      .eq("id", readRequest.workflowId)
+      .eq("organization_id", membership.data.organization_id)
+      .eq("facility_id", membership.data.facility_id)
+      .eq("created_by_user_id", actorUserId)
+      .eq("status", "draft")
+      .maybeSingle();
+    if (workflow.error) return databaseError(origin, workflow.error);
+    if (!workflow.data) return response(origin, { error: "The draft was not found" }, 404);
+
+    const [region, template, version] = await Promise.all([
+      client.from("regions").select("code,name").eq("id", workflow.data.region_id).single(),
+      client.from("form_templates").select("key,name,code,category").eq("id", workflow.data.form_template_id).single(),
+      client.from("form_versions").select("id,version,definition").eq("id", workflow.data.form_version_id).single(),
+    ]);
+    if (region.error) return databaseError(origin, region.error);
+    if (template.error) return databaseError(origin, template.error);
+    if (version.error) return databaseError(origin, version.error);
+
+    return response(origin, {
+      workflowId: workflow.data.id,
+      draftRevision: workflow.data.draft_revision,
+      eventAt: workflow.data.event_at,
+      savedAt: workflow.data.updated_at,
+      answers: workflow.data.draft_answers,
+      region: region.data,
+      template: template.data,
+      formVersion: version.data,
+    });
+  }
+
+  const body = draftRequest!;
 
   let identity: {
     region_id: string;

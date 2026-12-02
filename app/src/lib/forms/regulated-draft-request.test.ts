@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { parseRegulatedDraftRequest } from "../../../../supabase/functions/_shared/regulated-draft-request.ts";
+import {
+  parseRegulatedDraftReadRequest,
+  parseRegulatedDraftRequest,
+} from "../../../../supabase/functions/_shared/regulated-draft-request.ts";
 
 const validCreate = {
   action: "save-draft",
@@ -46,5 +49,33 @@ describe("regulated draft request", () => {
     expect(parseRegulatedDraftRequest({ ...validCreate, answers: [] })).toBeNull();
     expect(parseRegulatedDraftRequest({ ...validCreate, templateKey: "RM1 unsafe" })).toBeNull();
     expect(parseRegulatedDraftRequest({ ...validCreate, facilityId: "not-a-uuid" })).toBeNull();
+  });
+
+  it("accepts list and exact-draft reads with the minimum identifiers", () => {
+    expect(parseRegulatedDraftReadRequest({
+      action: "list-drafts",
+      facilityId: validCreate.facilityId,
+    })).toEqual({
+      action: "list-drafts",
+      facilityId: validCreate.facilityId,
+      workflowId: null,
+    });
+    expect(parseRegulatedDraftReadRequest({
+      action: "get-draft",
+      facilityId: validCreate.facilityId,
+      workflowId: "51000000-0000-0000-0000-000000000001",
+    })).toMatchObject({ action: "get-draft" });
+  });
+
+  it("rejects ambiguous or incomplete draft reads", () => {
+    expect(parseRegulatedDraftReadRequest({
+      action: "list-drafts",
+      facilityId: validCreate.facilityId,
+      workflowId: "51000000-0000-0000-0000-000000000001",
+    })).toBeNull();
+    expect(parseRegulatedDraftReadRequest({
+      action: "get-draft",
+      facilityId: validCreate.facilityId,
+    })).toBeNull();
   });
 });

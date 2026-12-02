@@ -2,6 +2,16 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-01 — Private regulated draft list and resume
+
+**Creator-only reads:** Extended `regulated-records` with `list-drafts` and `get-draft`. Both require a verified Supabase user and active facility membership, and both filter by the server-derived actor id. A creator can list up to the first 100 current drafts in stable newest-first order; the response explicitly reports whether more exist. Another authenticated operator receives an empty list and cannot infer a workflow through the exact-record endpoint.
+
+**Exact-version resume:** `get-draft` returns the saved answers, current draft revision, event/save times, region and template metadata, and the exact immutable form-version definition bound to the workflow. Resume does not silently replace an older draft with the currently published definition.
+
+**Files:** `supabase/functions/regulated-records/index.ts`, `supabase/functions/_shared/regulated-draft-request.ts`, `app/src/lib/forms/regulated-draft-request.test.ts`, and shared project documentation.
+
+**Verification:** All 32 application tests, ESLint, TypeScript, the Next.js production build, and all 171 pgTAP checks passed. A local authenticated creator created a draft, received one-item list data, and reopened matching answers and the exact form version; a second authenticated operator received zero drafts and HTTP 404 for the creator's workflow. The local database was reset afterward. Hosted `regulated-records` version 3 is `ACTIVE` with JWT verification enabled. Live probes returned HTTP 204 for approved-origin preflight, 401 for an unauthenticated draft read, and 403 for an unapproved origin. Hosted Supabase retained zero workflows and revisions; no production record was created.
+
 ## 2026-12-01 — Authenticated regulated draft service
 
 **Narrow workflow surface:** Added hosted `regulated-records` with one action, `save-draft`. It creates or updates an attributable non-official regulated draft and deliberately does not expose submit, correction, review, approval, or signature actions while the owner-selected login and reauthentication experience remains deferred.
