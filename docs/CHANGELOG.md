@@ -2,6 +2,16 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-02 — Stable frontend-to-catalog form identity
+
+**One identity rule:** Added `form-identity.js` as the shared source for converting a region code and JSON filename into the immutable Supabase template key. Both the public server and catalog generator use it, eliminating a duplicated naming rule that could otherwise send a future draft to the wrong template.
+
+**Public form bridge:** Every regional log listing now includes `templateKey`. When a line or product log opens, its internal submission snapshot carries `formIdentity: { regionCode, templateKey }` beside answers and attachments. Legacy plant/product-library screens receive `null` because they are outside the current 53-form regional catalog. No visual layout or Save-button behavior changed.
+
+**Files:** `form-identity.js`, `server.js`, `scripts/generate-form-catalog.mjs`, `public/index.html`, `app/src/lib/forms/form-identity.test.ts`, and shared project documentation.
+
+**Verification:** All 34 application tests passed, including all 53 unique regional keys and the Receiving Documents exception. The catalog generator reproduced the committed Supabase catalog migration byte-for-byte. Static generation, JavaScript syntax checks, ESLint, TypeScript, and the Next.js production build passed. Public deployment `dpl_HzK2vKB8jiPzYxaSBfezbBEUjGHj` reached `READY` with no alias error. Live checks found keys on all 6 RM1, 6 RM2, 29 Sushi, 5 Receiving & Shipping, and 7 Floater logs; Receiving Documents retained `receiving-documents`. The production page carries that identity into the collector and still disables regulated Save.
+
 ## 2026-12-01 — Private regulated draft list and resume
 
 **Creator-only reads:** Extended `regulated-records` with `list-drafts` and `get-draft`. Both require a verified Supabase user and active facility membership, and both filter by the server-derived actor id. A creator can list up to the first 100 current drafts in stable newest-first order; the response explicitly reports whether more exist. Another authenticated operator receives an empty list and cannot infer a workflow through the exact-record endpoint.

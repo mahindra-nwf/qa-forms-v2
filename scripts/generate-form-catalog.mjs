@@ -1,6 +1,9 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import identity from "../form-identity.js";
+
+const { formTemplateKey } = identity;
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const regionsRoot = join(repositoryRoot, "regions");
@@ -27,14 +30,9 @@ const catalog = regionMetadata.flatMap((region) => {
       const definition = JSON.parse(
         readFileSync(join(logsDirectory, fileName), "utf8"),
       );
-      const fileKey = fileName.replace(/\.json$/, "");
-
       return {
         region_code: region.code,
-        template_key:
-          fileKey === "receiving-documents"
-            ? "receiving-documents"
-            : `${region.code.toLowerCase()}-${fileKey}`,
+        template_key: formTemplateKey(region.code, fileName),
         name: definition.name,
         code: definition.code,
         category: definition.category ?? definition.group ?? "Uncategorized",

@@ -246,13 +246,15 @@ async function showHome() {
 
 async function showRegionRoute([id, kind, a, b]) {
   const r = await api(`/api/regions/${enc(id)}`);
+  const identity = log => ({ regionCode: r.id, templateKey: log.templateKey });
   const lineLog = kind === 'log' && r.logs.find(l => l.file === a && l.scope === 'line');
   if (lineLog) return lineLog.group
-    ? renderSheet(`/api/regions/${enc(r.id)}/logs/${enc(a)}`, `${regionHref(r)}/group/${enc(lineLog.group)}`, `${r.name} · ${lineLog.group}`)
-    : renderSheet(`/api/regions/${enc(r.id)}/logs/${enc(a)}`, regionHref(r), r.name);
+    ? renderSheet(`/api/regions/${enc(r.id)}/logs/${enc(a)}`, `${regionHref(r)}/group/${enc(lineLog.group)}`, `${r.name} · ${lineLog.group}`, identity(lineLog))
+    : renderSheet(`/api/regions/${enc(r.id)}/logs/${enc(a)}`, regionHref(r), r.name, identity(lineLog));
   const p = kind === 'p' && r.products.find(p => p.folder === a);
-  if (p && b && r.logs.some(l => l.file === b && l.scope === 'product'))
-    return renderSheet(`/api/regions/${enc(r.id)}/products/${enc(p.folder)}/logs/${enc(b)}`, regionProductHref(r, p), `${r.name} · ${p.name}`);
+  const productLog = p && b && r.logs.find(l => l.file === b && l.scope === 'product');
+  if (productLog)
+    return renderSheet(`/api/regions/${enc(r.id)}/products/${enc(p.folder)}/logs/${enc(b)}`, regionProductHref(r, p), `${r.name} · ${p.name}`, identity(productLog));
   if (p) return showRegionProduct(r, p);
   if (kind === 'group' && r.logs.some(l => l.group === a)) return showLogGroup(r, a);
   const picked = kind === 'pick' && r.logs.find(l => l.file === a && l.scope === 'product');
@@ -690,7 +692,7 @@ function wireSheet(s) {
 
 const showSheet = (p, file) => renderSheet(productUrl(p) + '/' + encodeURIComponent(file), folderHref(p), p.plant ? p.name : p.brand + ' · ' + p.name);
 
-async function renderSheet(url, backHref, backLabel) {
+async function renderSheet(url, backHref, backLabel, formIdentity = null) {
   const s = await api(url);
   const canSave = url.endsWith('/receiving-documents.json');
   app.innerHTML = `
@@ -713,7 +715,7 @@ async function renderSheet(url, backHref, backLabel) {
   const form = app.querySelector('form.sheet');
   wireSheet(s);
   wirePhotos(form);
-  form.collectSubmission = () => collectSubmissionSnapshot(form, s);
+  form.collectSubmission = () => ({ ...collectSubmissionSnapshot(form, s), formIdentity });
   if (canSave) wireReceivingDocumentsSubmit(form);
 }
 
