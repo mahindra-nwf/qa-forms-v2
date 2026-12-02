@@ -2,6 +2,18 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-01 — Verified upload reservations for regulated evidence
+
+**Evidence integrity:** Added server-only upload reservations scoped to one workflow, acting user, published field, file identity, and idempotency key. Reservations produce separate pending and final private Storage paths, expire after 30 minutes, and cannot be silently reused with changed metadata.
+
+**Independent verification:** A trusted future upload service must download the object and match its media type, byte count, and SHA-256 against the reservation before marking it verified. Initial submission and corrections now accept only verified reservation ids. The database copies server-owned metadata into the immutable revision attachment and atomically consumes the reservation; raw browser metadata, cross-workflow ids, expired or unverified uploads, duplicates, and replay into another revision fail.
+
+**Temporary file boundary:** Regulated photo reservations use the private bucket's existing JPEG, PNG, HEIC, and HEIF allowlist and 6 MB object limit (A023). Published top-level photo fields may be stricter. This does not settle D18 for other document types or form-specific requirements.
+
+**Files/schema:** `supabase/migrations/20261202014500_regulated_verified_uploads.sql`, `supabase/tests/regulated_workflow_test.sql`, `CLAUDE.md`, and shared project documentation.
+
+**Verification:** A clean local database reset applied all thirteen migrations. All 163 pgTAP checks passed, including service-only privileges, RLS, reservation idempotency, changed-request rejection, independent hash mismatch rejection, raw-metadata denial, atomic consumption, exact attachment identity/hash, and replay prevention across corrections. All 16 application tests, ESLint, TypeScript, and the Next.js production build passed. Database lint reported no errors or warnings, and all warning-level database advisors passed. Hosted migration `regulated_verified_uploads` applied successfully. Hosted Supabase confirmed forced RLS, zero reservations, authenticated-client denial, service-role-only reserve/verify access, and no warning-level security, performance, or health issues.
+
 ## 2026-12-01 — Exact-version validation for regulated answers
 
 **Integrity boundary:** Added database-enforced validation for every regulated draft and submitted/corrected answer snapshot. Drafts remain partially fillable but reject unknown fields and invalid supplied values. Complete revisions additionally require every published required field, required table value, and fixed inspection row from the exact immutable `form_version_id`.

@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(67);
+SELECT plan(82);
 
 SELECT has_table('public', 'record_workflows', 'record workflows table exists');
 SELECT has_table('public', 'record_revisions', 'record revisions table exists');
@@ -7,6 +7,7 @@ SELECT has_table('public', 'record_signatures', 'record signatures table exists'
 SELECT has_table('public', 'record_reviews', 'record reviews table exists');
 SELECT has_table('public', 'regulated_record_attachments', 'regulated attachments table exists');
 SELECT has_table('public', 'record_audit_events', 'record audit events table exists');
+SELECT has_table('public', 'regulated_upload_reservations', 'regulated upload reservation table exists');
 SELECT has_trigger(
   'public',
   'record_workflows',
@@ -38,7 +39,8 @@ SELECT ok(
         'record_signatures',
         'record_reviews',
         'regulated_record_attachments',
-        'record_audit_events'
+        'record_audit_events',
+        'regulated_upload_reservations'
       )
   ),
   'RLS is enabled on every regulated workflow table'
@@ -91,6 +93,22 @@ SELECT ok(
 SELECT ok(
   has_function_privilege('service_role', 'public.assert_form_answers_match_version(uuid,jsonb,boolean)', 'EXECUTE'),
   'service code can validate an answer snapshot before a write'
+);
+SELECT ok(
+  NOT has_function_privilege('authenticated', 'public.reserve_regulated_upload(uuid,uuid,text,text,text,text,bigint,text,uuid)', 'EXECUTE'),
+  'authenticated clients cannot reserve regulated uploads directly'
+);
+SELECT ok(
+  NOT has_function_privilege('authenticated', 'public.verify_regulated_upload(uuid,text,bigint,text)', 'EXECUTE'),
+  'authenticated clients cannot mark regulated uploads as verified'
+);
+SELECT ok(
+  has_function_privilege('service_role', 'public.reserve_regulated_upload(uuid,uuid,text,text,text,text,bigint,text,uuid)', 'EXECUTE'),
+  'service code can reserve a scoped regulated upload'
+);
+SELECT ok(
+  has_function_privilege('service_role', 'public.verify_regulated_upload(uuid,text,bigint,text)', 'EXECUTE'),
+  'service code can record its independent object verification'
 );
 
 CREATE TEMPORARY TABLE form_validation_versions AS
@@ -220,7 +238,9 @@ WHERE region.organization_id = '10000000-0000-0000-0000-000000000001'
 CREATE TEMPORARY TABLE workflow_test_state (
   workflow_id uuid,
   initial_revision_id uuid,
-  correction_revision_id uuid
+  correction_revision_id uuid,
+  initial_upload_id uuid,
+  correction_upload_id uuid
 );
 
 INSERT INTO workflow_test_state (workflow_id)
@@ -340,6 +360,98 @@ SELECT throws_ok(
   'regulated submission requires the hybrid paper-log photo'
 );
 
+SELECT throws_ok(
+  format(
+    'select public.submit_regulated_draft(%L,%L,2,%L,now(),%L::jsonb)',
+    (SELECT workflow_id FROM workflow_test_state),
+    '31000000-0000-0000-0000-000000000001',
+    '41000000-0000-0000-0000-000000000040',
+    '[{"field_id":"paperLog","purpose":"paper_log","storage_path":"unverified","file_name":"paper.jpg","content_type":"image/jpeg","byte_size":1000,"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]'
+  ),
+  '22023',
+  'attachments must contain only verified upload ids',
+  'browser-supplied attachment metadata cannot create immutable evidence'
+);
+
+UPDATE workflow_test_state
+SET initial_upload_id = (
+  SELECT upload_id
+  FROM public.reserve_regulated_upload(
+    workflow_id,
+    '31000000-0000-0000-0000-000000000001',
+    'paperLog',
+    'paper_log',
+    'paper.jpg',
+    'image/jpeg',
+    1000,
+    repeat('a', 64),
+    '42000000-0000-0000-0000-000000000001'
+  )
+);
+
+SELECT is(
+  (
+    SELECT upload_id
+    FROM public.reserve_regulated_upload(
+      (SELECT workflow_id FROM workflow_test_state),
+      '31000000-0000-0000-0000-000000000001',
+      'paperLog',
+      'paper_log',
+      'paper.jpg',
+      'image/jpeg',
+      1000,
+      repeat('a', 64),
+      '42000000-0000-0000-0000-000000000001'
+    )
+  ),
+  (SELECT initial_upload_id FROM workflow_test_state),
+  'upload reservation retry returns the original reservation id'
+);
+
+SELECT throws_ok(
+  format(
+    'select * from public.reserve_regulated_upload(%L,%L,%L,%L,%L,%L,1000,%L,%L)',
+    (SELECT workflow_id FROM workflow_test_state),
+    '31000000-0000-0000-0000-000000000001',
+    'paperLog',
+    'paper_log',
+    'paper.jpg',
+    'image/jpeg',
+    repeat('f', 64),
+    '42000000-0000-0000-0000-000000000001'
+  ),
+  '23514',
+  'idempotency key was already used for a different upload',
+  'an idempotency key cannot silently accept changed upload metadata'
+);
+
+SELECT throws_ok(
+  format(
+    'select public.verify_regulated_upload(%L,%L,1000,%L)',
+    (SELECT initial_upload_id FROM workflow_test_state),
+    'image/jpeg',
+    repeat('f', 64)
+  ),
+  '23514',
+  'uploaded object does not match its reservation',
+  'server verification rejects a downloaded object with the wrong hash'
+);
+
+SELECT is(
+  public.verify_regulated_upload(
+    (SELECT initial_upload_id FROM workflow_test_state),
+    'image/jpeg',
+    1000,
+    repeat('a', 64)
+  ),
+  (
+    SELECT final_path
+    FROM public.regulated_upload_reservations
+    WHERE id = (SELECT initial_upload_id FROM workflow_test_state)
+  ),
+  'server verification binds the downloaded object hash to its reservation'
+);
+
 UPDATE workflow_test_state
 SET initial_revision_id = public.submit_regulated_draft(
   workflow_id,
@@ -349,14 +461,7 @@ SET initial_revision_id = public.submit_regulated_draft(
   now(),
   jsonb_build_array(
     jsonb_build_object(
-      'field_id', 'paperLog',
-      'purpose', 'paper_log',
-      'storage_path',
-        '10000000-0000-0000-0000-000000000001/10000000-0000-0000-0000-000000000010/regulated/' || workflow_id::text || '/paper.jpg',
-      'file_name', 'paper.jpg',
-      'content_type', 'image/jpeg',
-      'byte_size', 1000,
-      'sha256', repeat('a', 64)
+      'upload_id', initial_upload_id
     )
   )
 );
@@ -374,6 +479,21 @@ SELECT is(
   'initial revision has a fresh performed-by signature'
 );
 SELECT is((SELECT count(*) FROM public.regulated_record_attachments), 1::bigint, 'paper photo metadata is bound to the revision');
+SELECT is(
+  (SELECT status FROM public.regulated_upload_reservations WHERE id = (SELECT initial_upload_id FROM workflow_test_state)),
+  'attached',
+  'a verified reservation becomes attached only inside revision submission'
+);
+SELECT is(
+  (SELECT id FROM public.regulated_record_attachments),
+  (SELECT initial_upload_id FROM workflow_test_state),
+  'immutable attachment identity is the verified reservation identity'
+);
+SELECT is(
+  (SELECT sha256 FROM public.regulated_record_attachments),
+  repeat('a', 64),
+  'immutable attachment metadata stores the server-verified hash'
+);
 SELECT throws_ok(
   format(
     'insert into public.regulated_record_attachments (organization_id,facility_id,workflow_id,revision_id,field_id,purpose,storage_path,file_name,content_type,byte_size,sha256) values (%L,%L,%L,%L,%L,%L,%L,%L,%L,100,%L)',
@@ -423,6 +543,52 @@ SELECT is(
   'review decision has its own signature'
 );
 
+SELECT throws_ok(
+  format(
+    'select public.submit_regulated_correction(%L,%L,1,now(),%L::jsonb,%L,%L,now(),%L::jsonb)',
+    (SELECT workflow_id FROM workflow_test_state),
+    '31000000-0000-0000-0000-000000000002',
+    '{"date":"2026-12-02"}',
+    'Attempted replay must fail.',
+    '41000000-0000-0000-0000-000000000070',
+    jsonb_build_array(jsonb_build_object('upload_id', (SELECT initial_upload_id FROM workflow_test_state)))::text
+  ),
+  '23514',
+  'every attachment must be a verified upload for this workflow',
+  'an attachment already bound to one revision cannot be replayed into a correction'
+);
+
+UPDATE workflow_test_state
+SET correction_upload_id = (
+  SELECT upload_id
+  FROM public.reserve_regulated_upload(
+    workflow_id,
+    '31000000-0000-0000-0000-000000000002',
+    'paperLog',
+    'paper_log',
+    'paper-corrected.jpg',
+    'image/jpeg',
+    1200,
+    repeat('b', 64),
+    '42000000-0000-0000-0000-000000000002'
+  )
+);
+
+SELECT is(
+  public.verify_regulated_upload(
+    (SELECT correction_upload_id FROM workflow_test_state),
+    'image/jpeg',
+    1200,
+    repeat('b', 64)
+  ),
+  (
+    SELECT final_path
+    FROM public.regulated_upload_reservations
+    WHERE id = (SELECT correction_upload_id FROM workflow_test_state)
+  ),
+  'corrected evidence receives a separate verified reservation'
+);
+
 UPDATE workflow_test_state
 SET correction_revision_id = public.submit_regulated_correction(
   workflow_id,
@@ -435,14 +601,7 @@ SET correction_revision_id = public.submit_regulated_correction(
   now(),
   jsonb_build_array(
     jsonb_build_object(
-      'field_id', 'paperLog',
-      'purpose', 'paper_log',
-      'storage_path',
-        '10000000-0000-0000-0000-000000000001/10000000-0000-0000-0000-000000000010/regulated/' || workflow_id::text || '/paper-corrected.jpg',
-      'file_name', 'paper-corrected.jpg',
-      'content_type', 'image/jpeg',
-      'byte_size', 1200,
-      'sha256', repeat('b', 64)
+      'upload_id', correction_upload_id
     )
   )
 );
