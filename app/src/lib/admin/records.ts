@@ -40,6 +40,7 @@ const recordSchema = z.object({
   form_version_id: databaseId,
   status: z.enum(["submitted", "completed"]),
   answers: z.record(z.string(), z.unknown()),
+  submitted_by_user_id: databaseId.nullable(),
   submitted_by_name: z.string().nullable(),
   event_at: z.iso.datetime(),
   received_at: z.iso.datetime(),
@@ -58,6 +59,75 @@ const attachmentSchema = z.object({
   view_url: z.url().nullable(),
 });
 
+const workflowSchema = z.object({
+  id: databaseId,
+  official_log_record_id: databaseId,
+  status: z.literal("approved"),
+  created_by_user_id: databaseId,
+  current_revision_id: databaseId,
+  created_at: z.iso.datetime(),
+  updated_at: z.iso.datetime(),
+});
+
+const revisionSchema = z.object({
+  id: databaseId,
+  workflow_id: databaseId,
+  revision_number: z.number().int().positive(),
+  previous_revision_id: databaseId.nullable(),
+  event_at: z.iso.datetime(),
+  answers: z.record(z.string(), z.unknown()),
+  origin: z.enum(["initial", "correction"]),
+  created_by_user_id: databaseId,
+  correction_reason: z.string().nullable(),
+  previous_hash: z.string().regex(/^[0-9a-f]{64}$/).nullable(),
+  revision_hash: z.string().regex(/^[0-9a-f]{64}$/),
+  created_at: z.iso.datetime(),
+});
+
+const signatureSchema = z.object({
+  id: databaseId,
+  workflow_id: databaseId,
+  revision_id: databaseId,
+  signed_by_user_id: databaseId,
+  meaning: z.enum(["performed_by", "corrected_by", "verified_by", "approved_by"]),
+  revision_hash: z.string().regex(/^[0-9a-f]{64}$/),
+  reauthenticated_at: z.iso.datetime(),
+  signed_at: z.iso.datetime(),
+});
+
+const reviewSchema = z.object({
+  id: databaseId,
+  workflow_id: databaseId,
+  revision_id: databaseId,
+  reviewer_user_id: databaseId,
+  decision: z.enum(["needs_correction", "approved"]),
+  comments: z.string().nullable(),
+  reauthenticated_at: z.iso.datetime(),
+  reviewed_at: z.iso.datetime(),
+});
+
+const auditEventSchema = z.object({
+  id: databaseId,
+  workflow_id: databaseId,
+  revision_id: databaseId.nullable(),
+  actor_user_id: databaseId,
+  event_type: z.enum([
+    "draft_created",
+    "draft_saved",
+    "revision_submitted",
+    "correction_submitted",
+    "revision_rejected",
+    "revision_approved",
+  ]),
+  details: z.record(z.string(), z.unknown()),
+  occurred_at: z.iso.datetime(),
+});
+
+const profileSchema = z.object({
+  id: databaseId,
+  display_name: z.string(),
+});
+
 export const adminRecordsSchema = z.object({
   generatedAt: z.iso.datetime(),
   regions: z.array(regionSchema),
@@ -66,6 +136,12 @@ export const adminRecordsSchema = z.object({
   versions: z.array(versionSchema),
   records: z.array(recordSchema),
   attachments: z.array(attachmentSchema),
+  workflows: z.array(workflowSchema),
+  revisions: z.array(revisionSchema),
+  signatures: z.array(signatureSchema),
+  reviews: z.array(reviewSchema),
+  auditEvents: z.array(auditEventSchema),
+  profiles: z.array(profileSchema),
 });
 
 export type AdminRecords = z.infer<typeof adminRecordsSchema>;
@@ -98,6 +174,12 @@ export function buildAdminHierarchy(data: AdminRecords) {
     current.push(attachment);
     attachments.set(attachment.log_record_id, current);
   }
+  const profiles = new Map(data.profiles.map((profile) => [profile.id, profile.display_name]));
+  const workflows = new Map(
+    data.workflows.map((workflow) => [workflow.official_log_record_id, workflow]),
+  );
+
+  const actor = (userId: string) => profiles.get(userId) ?? `User ${userId.slice(0, 8)}`;
 
   return data.regions.map((region) => ({
     ...region,
@@ -115,11 +197,48 @@ export function buildAdminHierarchy(data: AdminRecords) {
                 record.region_id === region.id &&
                 record.form_template_id === template.id,
             )
-            .map((record) => ({
-              ...record,
-              version: versions.get(record.form_version_id),
-              attachments: attachments.get(record.id) ?? [],
-            })),
+            .map((record) => {
+              const workflow = workflows.get(record.id);
+              return {
+                ...record,
+                submitted_by_display_name: record.submitted_by_name ??
+                  (record.submitted_by_user_id
+                    ? actor(record.submitted_by_user_id)
+                    : "Authenticated user"),
+                version: versions.get(record.form_version_id),
+                attachments: attachments.get(record.id) ?? [],
+                history: workflow
+                  ? {
+                      ...workflow,
+                      created_by_display_name: actor(workflow.created_by_user_id),
+                      revisions: data.revisions
+                        .filter((revision) => revision.workflow_id === workflow.id)
+                        .map((revision) => ({
+                          ...revision,
+                          created_by_display_name: actor(revision.created_by_user_id),
+                        })),
+                      signatures: data.signatures
+                        .filter((signature) => signature.workflow_id === workflow.id)
+                        .map((signature) => ({
+                          ...signature,
+                          signed_by_display_name: actor(signature.signed_by_user_id),
+                        })),
+                      reviews: data.reviews
+                        .filter((review) => review.workflow_id === workflow.id)
+                        .map((review) => ({
+                          ...review,
+                          reviewer_display_name: actor(review.reviewer_user_id),
+                        })),
+                      auditEvents: data.auditEvents
+                        .filter((event) => event.workflow_id === workflow.id)
+                        .map((event) => ({
+                          ...event,
+                          actor_display_name: actor(event.actor_user_id),
+                        })),
+                    }
+                  : null,
+              };
+            }),
         };
       })
       .filter((form) => form !== null)

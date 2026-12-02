@@ -166,7 +166,7 @@ export default async function AdminRecordsPage({ params }: PageProps) {
               {form.records.map((item) => (
                 <Link className="record-row" href={`/admin/${region.code}/${form.key}/${item.id}`} key={item.id}>
                   <span className="folder-icon record"><RecordIcon /></span>
-                  <span className="record-main"><strong>{formatDate(item.event_at)}</strong><small>{item.submitted_by_name ?? "Authenticated user"} · Version {item.version?.version ?? "unknown"}</small></span>
+                  <span className="record-main"><strong>{formatDate(item.event_at)}</strong><small>{item.submitted_by_display_name} · Version {item.version?.version ?? "unknown"}</small></span>
                   <span className={`status ${item.status}`}>{item.status}</span>
                 </Link>
               ))}
@@ -184,7 +184,7 @@ export default async function AdminRecordsPage({ params }: PageProps) {
             <dl className="record-meta">
               <div><dt>Event time</dt><dd>{formatDate(record.event_at)}</dd></div>
               <div><dt>Received</dt><dd>{formatDate(record.received_at)}</dd></div>
-              <div><dt>Recorded by</dt><dd>{record.submitted_by_name ?? "Authenticated user"}</dd></div>
+              <div><dt>Recorded by</dt><dd>{record.submitted_by_display_name}</dd></div>
               <div><dt>Source</dt><dd>{record.source.replace("_", " ")}</dd></div>
               <div><dt>Record ID</dt><dd className="mono">{record.id}</dd></div>
             </dl>
@@ -203,6 +203,62 @@ export default async function AdminRecordsPage({ params }: PageProps) {
                 </ul>
               ) : <p className="blank">No attachment metadata recorded.</p>}
             </section>
+            {record.history && (
+              <>
+                <section className="record-section">
+                  <h2>Revision history</h2>
+                  <div className="history-list">
+                    {record.history.revisions.map((revision, index) => (
+                      <details className="history-card" key={revision.id} open={index === record.history!.revisions.length - 1}>
+                        <summary>
+                          <span><strong>Revision {revision.revision_number}</strong><small>{revision.origin} · {formatDate(revision.created_at)}</small></span>
+                          <span>{revision.created_by_display_name}</span>
+                        </summary>
+                        <dl className="history-meta">
+                          <div><dt>Event time</dt><dd>{formatDate(revision.event_at)}</dd></div>
+                          <div><dt>Revision hash</dt><dd className="mono">{revision.revision_hash}</dd></div>
+                          {revision.previous_hash && <div><dt>Previous hash</dt><dd className="mono">{revision.previous_hash}</dd></div>}
+                        </dl>
+                        {revision.correction_reason && <p className="history-reason"><strong>Correction reason:</strong> {revision.correction_reason}</p>}
+                        <div className="history-answers"><Answer value={revision.answers} /></div>
+                      </details>
+                    ))}
+                  </div>
+                </section>
+                <section className="record-section history-columns">
+                  <div>
+                    <h2>Reviews</h2>
+                    <ul className="evidence-list">
+                      {record.history.reviews.map((review) => <li key={review.id}>
+                        <strong>{review.decision.replace("_", " ")}</strong>
+                        <span>{review.reviewer_display_name} · {formatDate(review.reviewed_at)}</span>
+                        {review.comments && <p>{review.comments}</p>}
+                      </li>)}
+                      {!record.history.reviews.length && <li className="blank">No review history recorded.</li>}
+                    </ul>
+                  </div>
+                  <div>
+                    <h2>Signatures</h2>
+                    <ul className="evidence-list">
+                      {record.history.signatures.map((signature) => <li key={signature.id}>
+                        <strong>{signature.meaning.replaceAll("_", " ")}</strong>
+                        <span>{signature.signed_by_display_name} · {formatDate(signature.signed_at)}</span>
+                        <small className="mono">Revision {record.history!.revisions.find((revision) => revision.id === signature.revision_id)?.revision_number ?? "?"} · {signature.revision_hash}</small>
+                      </li>)}
+                    </ul>
+                  </div>
+                </section>
+                <section className="record-section">
+                  <h2>Audit trail</h2>
+                  <ol className="audit-list">
+                    {record.history.auditEvents.map((event) => <li key={event.id}>
+                      <span className="audit-dot" aria-hidden="true" />
+                      <div><strong>{event.event_type.replaceAll("_", " ")}</strong><small>{event.actor_display_name} · {formatDate(event.occurred_at)}</small></div>
+                    </li>)}
+                  </ol>
+                </section>
+              </>
+            )}
           </article>
         )}
 

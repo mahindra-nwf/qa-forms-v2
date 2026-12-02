@@ -2,6 +2,18 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-01 — Full regulated history in protected admin records
+
+**Admin record detail:** Extended the existing completed-form view to show the full regulated history when an official snapshot came through the approval workflow. Each immutable revision shows its complete answer snapshot, actor, event time, origin, correction reason, prior hash, and revision hash. Separate evidence lists show review decisions, per-revision signatures, and the chronological audit trail.
+
+**Protected bridge:** Extended `admin-records` to fetch only approved workflows linked to the fixed facility's official records, then retrieve their revisions, signatures, reviews, audit events, and active facility-member display names. Private attachment behavior remains unchanged: only short-lived signed view links are returned, never Storage paths.
+
+**Compatibility:** Internal Receiving Documents records have no regulated workflow and continue to render exactly as before. The page adds history only when a linked approved workflow exists.
+
+**Files:** `supabase/functions/admin-records/index.ts`, `app/src/lib/admin/records.ts`, `app/src/lib/admin/records.test.ts`, `app/src/app/admin/[[...path]]/page.tsx`, `app/src/app/globals.css`, and shared documentation.
+
+**Verification:** All 16 application tests, ESLint, TypeScript, and the Next.js production build passed. The admin payload test verifies that an authenticated user's display name and exact revision history are bound to the official record. Deployment and live protected checks are recorded when this release is finalized.
+
 ## 2026-12-01 — Regulated draft, revision, signature, and approval foundation
 
 **Owner rules implemented:** Regulated records save first as attributable non-official drafts and become official only after human approval. The creator cannot approve the same revision. An approver may correct a rejected revision, but a different authorized QA/admin must approve that correction. Approved records are not editable while the post-approval amendment policy remains deferred.

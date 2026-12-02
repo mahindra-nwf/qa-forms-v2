@@ -46,6 +46,7 @@ const fixture = adminRecordsSchema.parse({
       form_version_id: "10000000-0000-0000-0000-000000000231",
       status: "completed",
       answers: { uploader: "Test Recorder" },
+      submitted_by_user_id: null,
       submitted_by_name: "Test Recorder",
       event_at: "2026-12-01T23:45:00.000Z",
       received_at: "2026-12-01T23:45:01.000Z",
@@ -65,6 +66,12 @@ const fixture = adminRecordsSchema.parse({
       view_url: "https://example.invalid/signed-delivery.jpg",
     },
   ],
+  workflows: [],
+  revisions: [],
+  signatures: [],
+  reviews: [],
+  auditEvents: [],
+  profiles: [],
 });
 
 describe("recorded form hierarchy", () => {
@@ -86,5 +93,47 @@ describe("recorded form hierarchy", () => {
     delete (changed.records[0] as Partial<(typeof changed.records)[number]>).form_version_id;
 
     expect(() => adminRecordsSchema.parse(changed)).toThrow();
+  });
+
+  it("binds an approved record to its complete revision history", () => {
+    const changed = structuredClone(fixture);
+    changed.records[0].submitted_by_name = null;
+    changed.records[0].submitted_by_user_id = "30000000-0000-0000-0000-000000000001";
+    changed.profiles.push({
+      id: "30000000-0000-0000-0000-000000000001",
+      display_name: "QA Recorder",
+    });
+    changed.workflows.push({
+      id: "50000000-0000-0000-0000-000000000001",
+      official_log_record_id: changed.records[0].id,
+      status: "approved",
+      created_by_user_id: "30000000-0000-0000-0000-000000000001",
+      current_revision_id: "50000000-0000-0000-0000-000000000011",
+      created_at: "2026-12-01T23:40:00.000Z",
+      updated_at: "2026-12-01T23:50:00.000Z",
+    });
+    changed.revisions.push({
+      id: "50000000-0000-0000-0000-000000000011",
+      workflow_id: "50000000-0000-0000-0000-000000000001",
+      revision_number: 1,
+      previous_revision_id: null,
+      event_at: "2026-12-01T23:45:00.000Z",
+      answers: { uploader: "QA Recorder" },
+      origin: "initial",
+      created_by_user_id: "30000000-0000-0000-0000-000000000001",
+      correction_reason: null,
+      previous_hash: null,
+      revision_hash: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      created_at: "2026-12-01T23:45:00.000Z",
+    });
+
+    const hierarchy = buildAdminHierarchy(changed);
+    const record = hierarchy[0].forms[0].records[0];
+
+    expect(record.submitted_by_display_name).toBe("QA Recorder");
+    expect(record.history?.revisions).toHaveLength(1);
+    expect(record.history?.revisions[0].created_by_display_name).toBe(
+      "QA Recorder",
+    );
   });
 });

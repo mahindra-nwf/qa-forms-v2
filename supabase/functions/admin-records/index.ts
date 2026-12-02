@@ -42,15 +42,29 @@ Deno.serve(async (request) => {
 
   try {
     // shortcut: return the newest 500 records; add cursor pagination before pilot volume exceeds this.
-    const [regions, assignments, templates, versions, records, attachmentRows] =
+    const [regions, assignments, templates, versions, records, attachmentRows, workflows, memberships] =
       await Promise.all([
         get(`regions?select=id,code,name,display_order&facility_id=eq.${FACILITY_ID}&order=display_order.asc`),
         get(`region_form_assignments?select=region_id,form_template_id,display_order,active&facility_id=eq.${FACILITY_ID}&active=eq.true&order=display_order.asc`),
         get(`form_templates?select=id,key,name,code,category,active&organization_id=eq.${ORGANIZATION_ID}&order=name.asc`),
         get(`form_versions?select=id,form_template_id,version,status,definition&organization_id=eq.${ORGANIZATION_ID}&order=version.desc`),
-        get(`log_records?select=id,region_id,form_template_id,form_version_id,status,answers,submitted_by_name,event_at,received_at,source&facility_id=eq.${FACILITY_ID}&order=received_at.desc&limit=500`),
+        get(`log_records?select=id,region_id,form_template_id,form_version_id,status,answers,submitted_by_user_id,submitted_by_name,event_at,received_at,source&facility_id=eq.${FACILITY_ID}&order=received_at.desc&limit=500`),
         get(`record_attachments?select=id,log_record_id,field_id,storage_path,file_name,content_type,byte_size,sha256,created_at&facility_id=eq.${FACILITY_ID}&order=created_at.asc`),
+        get(`record_workflows?select=id,official_log_record_id,status,created_by_user_id,current_revision_id,created_at,updated_at&facility_id=eq.${FACILITY_ID}&official_log_record_id=not.is.null&order=updated_at.desc&limit=500`),
+        get(`facility_memberships?select=user_id&facility_id=eq.${FACILITY_ID}&active=eq.true`),
       ]);
+
+    const workflowIds = workflows.map((workflow: Record<string, unknown>) => String(workflow.id));
+    const workflowFilter = workflowIds.length ? `&workflow_id=in.(${workflowIds.join(",")})` : "&workflow_id=is.null";
+    const userIds = memberships.map((membership: Record<string, unknown>) => String(membership.user_id));
+    const profileFilter = userIds.length ? `id=in.(${userIds.join(",")})` : "id=is.null";
+    const [revisions, signatures, reviews, auditEvents, profiles] = await Promise.all([
+      get(`record_revisions?select=id,workflow_id,revision_number,previous_revision_id,event_at,answers,origin,created_by_user_id,correction_reason,previous_hash,revision_hash,created_at&order=revision_number.asc${workflowFilter}`),
+      get(`record_signatures?select=id,workflow_id,revision_id,signed_by_user_id,meaning,revision_hash,reauthenticated_at,signed_at&order=signed_at.asc${workflowFilter}`),
+      get(`record_reviews?select=id,workflow_id,revision_id,reviewer_user_id,decision,comments,reauthenticated_at,reviewed_at&order=reviewed_at.asc${workflowFilter}`),
+      get(`record_audit_events?select=id,workflow_id,revision_id,actor_user_id,event_type,details,occurred_at&order=occurred_at.asc${workflowFilter}`),
+      get(`profiles?select=id,display_name&${profileFilter}`),
+    ]);
 
     const attachments = await Promise.all(attachmentRows.map(async (attachment: Record<string, unknown>) => {
       const path = String(attachment.storage_path ?? "");
@@ -89,6 +103,12 @@ Deno.serve(async (request) => {
         versions,
         records,
         attachments,
+        workflows,
+        revisions,
+        signatures,
+        reviews,
+        auditEvents,
+        profiles,
       },
       { headers: { "Cache-Control": "no-store" } },
     );
