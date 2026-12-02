@@ -35,5 +35,6 @@ regions.forEach(r => {
 const html = fs.readFileSync(path.join(ROOT, 'public', 'index.html'), 'utf8');
 if (!html.includes('const STATIC = false;')) throw new Error('index.html is missing the STATIC switch');
 write('index.html', html.replace('const STATIC = false;', 'const STATIC = true;'));
+write('form-data.js', fs.readFileSync(path.join(ROOT, 'public', 'form-data.js'), 'utf8'));
 write('.nojekyll', '');
 console.log(`Static demo written to ${OUT}`);

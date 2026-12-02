@@ -2,6 +2,18 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-01 — Canonical frontend submission snapshots for all forms
+
+**Form-to-backend bridge:** Added one dependency-free collector for every current JSON form definition. It produces a canonical answer snapshot for scalar fields, fixed and repeating table rows, row types, and matrix marks while keeping photo evidence separate from answers. Blank dynamic rows and unchecked-only rows are omitted; fixed rows remain present so the database can enforce the exact published form version.
+
+**Exact attachment identity:** Top-level photos keep their field id. Table photos are remapped from the browser's possibly sparse row indexes to the same compact zero-based rows stored in the answer snapshot, producing paths such as `checks.0.labelPhoto`. A photo also keeps its table row alive even when no text was entered, so evidence can never point at a missing answer row.
+
+**Scope control:** Every rendered form now exposes the same submission snapshot internally, but this change does not enable regulated Save buttons or connect them to the service-only workflow. Receiving Documents retains its existing no-approval submission path. Login, reauthentication, and regulated workflow screens remain deferred to the owner-selected identity experience.
+
+**Files:** `public/form-data.js`, `public/index.html`, `build-static.js`, `app/src/lib/forms/form-data.test.js`, `app/vitest.config.ts`, and shared project documentation.
+
+**Hosting and verification:** Public deployment `dpl_3CAroEzunYPuEfLeM2fGbkL7vS1W` reached `READY`, received the production alias without error, and serves the module from `https://qa-forms-khaki.vercel.app/form-data.js`. The production page imports the collector as an ES module. All 26 application tests passed, including sparse-row attachment remapping and unchecked-checkbox pruning; ESLint, TypeScript, the Next.js production build, root static generation, and JavaScript syntax checking passed. No regulated save path or production record was created.
+
 ## 2026-12-01 — Exact row and column identity for attached photos
 
 **Evidence address:** Added immutable `field_path` to regulated upload reservations, regulated revision attachments, and official record attachments while retaining the root `field_id` for grouping. Top-level and paper photos use one-segment paths; repeating-table photos use `tableId.zeroBasedRow.columnId`, so an auditor can distinguish files such as `checks.3.labelPhoto2` instead of seeing only “Checks.”

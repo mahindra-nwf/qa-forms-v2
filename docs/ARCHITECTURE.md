@@ -4,7 +4,7 @@
 
 The repository intentionally separates the approved interface from the backend foundation during the rebuild:
 
-- **Approved frontend (repo root):** dependency-free Node server, plain HTML, and JSON form definitions. It remains the product UI baseline at port 8080 locally. Vercel runs `build-static.js` and serves `_site/` as the read-only hosted frontend. Its record storage is not yet production-ready.
+- **Approved frontend (repo root):** dependency-free Node server, plain HTML, and JSON form definitions. It remains the product UI baseline at port 8080 locally. Vercel runs `build-static.js` and serves `_site/`. `public/form-data.js` collects a backend-ready snapshot without changing the approved rendering; regulated persistence remains intentionally disconnected.
 - **Backend foundation (`app/`):** Next.js App Router, strict TypeScript, and Supabase SSR clients. During Phase 1 it exposes backend routes at port 3000 and intentionally has no replacement home page.
 - **Protected admin browser (`app/`):** the first Next.js page mirrors the approved frontend hierarchy as region → log type → recorded forms → completed form. It is deployed as a separate Vercel project with Vercel Authentication on every URL, so the public form site remains unchanged.
 
@@ -22,7 +22,7 @@ This separation prevents backend work from changing the approved interface. Inte
 
 - **Local development:** Docker-backed Supabase configured by `supabase/config.jsonc`. QA Forms uses the isolated `56420–56429` port range so it does not conflict with the existing NutriLabel local stacks. Optional local analytics collection is disabled because Docker Desktop does not expose the log socket Vector expects; core services are unaffected.
 - **Hosted MVP backend:** the dedicated Northwest Frozen Supabase project `qa-forms` (`fhmcntcvvcwxmikipjgu`) in `us-west-1`. Tenancy, the complete five-region/53-form catalog, immutable record storage, private attachments, and the Receiving Documents submission path are deployed there. `app/.env.local` points to its Data API using a publishable client key. The unrelated NutriLabel projects are outside this application's boundary.
-- **Application hosting:** Vercel project `qa-forms` (`prj_cLFUB1IynTO2U5g8jpXBo9DYlmfq`) hosts the approved root frontend at `https://qa-forms-khaki.vercel.app`. The current release is a direct static deployment of the generated `_site/` output. Automatic deployment from GitHub `main` is pending installation of the Vercel GitHub integration. The hosted interface uses generated JSON snapshots and cannot persist records yet. The integrated Next.js and Supabase submission flow remains planned, and a separate staging Supabase project is still deferred until release preparation.
+- **Application hosting:** Vercel project `qa-forms` (`prj_cLFUB1IynTO2U5g8jpXBo9DYlmfq`) hosts the approved root frontend at `https://qa-forms-khaki.vercel.app`. Production deployment `dpl_3CAroEzunYPuEfLeM2fGbkL7vS1W` is a direct static deployment of `_site/` and contains the canonical submission collector. Automatic deployment from GitHub `main` is pending installation of the Vercel GitHub integration. Receiving Documents can persist through its exception flow; all regulated forms remain disconnected from persistence until the owner-selected login and workflow screens exist. A separate staging Supabase project is deferred until release preparation.
 - **Admin hosting:** Vercel project `qa-forms-admin` (`prj_4KCJAozmESzk9RMoSmaN1qOA7x8Y`) serves `https://qa-forms-admin.vercel.app` from `app/`. Vercel Authentication protects every URL. It calls the `admin-records` Supabase Edge Function server-to-server with a randomly generated bridge key held only in Vercel encrypted environment variables. Supabase stores only the key hash in deployed function code; the function uses its built-in server secret to read one facility. This temporary bridge is removed when the owner-approved Supabase login is connected.
 - **Staging:** added in Phase 8, before cutover.
 
@@ -49,6 +49,14 @@ This separation prevents backend work from changing the approved interface. Inte
 - `app/src/lib/supabase/proxy.ts` refreshes authentication cookies without making Phase 1 pages private.
 
 ## Versioned form definitions
+
+### Canonical browser submission snapshot
+
+- `public/form-data.js` is the single browser-side translation layer between the approved renderer and future backend calls. Every rendered form receives `form.collectSubmission()`, which returns `{ answers, attachments }` without submitting anything.
+- `answers` contains only published answer fields: scalar values, compact table rows with optional `rowType`, and matrix cells normalized to `checked` or `attention`. Display-only fields and photo inputs are never embedded in answer JSON.
+- Fixed table rows remain in their published order. Empty user-added rows and rows containing only false checkboxes are removed. If a table row contains a photo, that row remains in the answer snapshot even when its other values are empty.
+- `attachments` carries the browser `File` plus its exact `fieldPath`. When sparse DOM rows are compacted, table photo paths are remapped to the corresponding canonical answer-row index, so database validation, immutable evidence, and admin display all address the same row.
+- The collector is an internal integration boundary, not authorization. Regulated Save buttons remain disabled; the future authenticated API must still establish the actor, verify reauthentication, reserve and verify files, and call the service-only workflow transactions.
 
 - `form_templates` stores stable form identity, descriptive metadata, an explicit `record_classification` of `regulated_record` or `internal_tracking`, whether approval is required, whether attribution comes from an authenticated user or a provided name, and whether the form requires a completed-paper-log photo during hybrid operation. These controls are required rather than inferred from region or form name.
 - `form_versions` stores the complete JSON definition for each numbered version. A database trigger prevents editing or deleting a published version; publishing a change requires a new row and version number. A published version may only transition to retired without changing its definition.
