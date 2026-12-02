@@ -14,7 +14,7 @@ Newest entries first. Every entry records what changed, why, affected files or s
 
 **Files/schema:** `supabase/migrations/20261202004050_regulated_record_workflow.sql`, `supabase/tests/regulated_workflow_test.sql`, and shared project documentation.
 
-**Verification:** A clean local reset applied all eleven migrations. All 134 pgTAP checks passed, including idempotent retry, stale-write rejection, required paper photo, rejection/correction history, independent approval, signature separation, immutable evidence, SHA-256 chain verification, RLS, and MFA visibility. All 15 application tests, ESLint, TypeScript, the Next.js production build, static generation, database lint, and all warning-level database advisors passed. Hosted checks are recorded when this foundation release is deployed.
+**Verification:** A clean local reset applied all eleven migrations. All 134 pgTAP checks passed, including idempotent retry, stale-write rejection, required paper photo, rejection/correction history, independent approval, signature separation, immutable evidence, SHA-256 chain verification, RLS, and MFA visibility. All 15 application tests, ESLint, TypeScript, the Next.js production build, static generation, database lint, and all warning-level database advisors passed. Hosted migration `regulated_record_workflow` applied successfully. Hosted Supabase confirmed all six workflow tables with RLS, zero workflow/revision/signature/review/regulated-attachment/audit rows, no authenticated-client write execution, server-role execution enabled, and no warning-level security, performance, or health issues.
 
 ## 2026-12-01 — Complete five-region form catalog
 
