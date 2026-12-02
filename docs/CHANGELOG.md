@@ -2,6 +2,18 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-01 — Authenticated regulated photo upload service
+
+**Narrow authenticated surface:** Added `regulated-uploads` with only `reserve` and `verify` actions. Supabase JWT verification stays enabled, the function calls `auth.getUser` rather than trusting actor ids in request JSON, and the database rechecks membership, workflow ownership/state, and published attachment fields. Only the approved production origin and local frontend origins receive CORS access.
+
+**Object verification:** Reservation returns a short-lived signed URL for a private pending path. Verification downloads the object, detects JPEG/PNG/HEIC/HEIF from byte signatures instead of filename extension, checks the exact byte count and SHA-256, moves the object to its workflow-scoped final path, and calls the service-only database verifier. Retries recover safely when the move completed before the database call.
+
+**Scope control:** The service does not expose draft save, submit, correction, signature, review, or approval. It is live but unused while the owner-selected login and reauthentication experience remain deferred.
+
+**Files:** `supabase/functions/regulated-uploads/index.ts`, `supabase/functions/regulated-uploads/deno.json`, `supabase/functions/_shared/verified-image.ts`, `app/src/lib/uploads/verified-image.test.ts`, and shared project documentation.
+
+**Verification:** All 20 application tests passed, including byte-signature detection and stable SHA-256, followed by ESLint, TypeScript, and the Next.js production build. The local Supabase Edge runtime loaded all dependencies and served the function; probes returned HTTP 403 for a bad origin, 401 without authentication, and 204 for approved-origin preflight. Hosted `regulated-uploads` version 2 is `ACTIVE` with JWT verification enabled. Live probes returned HTTP 401 without a token and 204 for approved-origin preflight. Hosted Supabase retained zero workflows, reservations, and regulated attachments, with no warning-level security, performance, or health issues.
+
 ## 2026-12-01 — Verified upload reservations for regulated evidence
 
 **Evidence integrity:** Added server-only upload reservations scoped to one workflow, acting user, published field, file identity, and idempotency key. Reservations produce separate pending and final private Storage paths, expire after 30 minutes, and cannot be silently reused with changed metadata.
