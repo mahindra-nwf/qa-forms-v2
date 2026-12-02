@@ -2,6 +2,20 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-01 — Receiving Documents end-to-end save and private photos
+
+**Owner direction:** Build the whole application. Work proceeds as complete vertical slices so each stage is usable and testable before the same engine expands across the remaining 52 log definitions.
+
+**Published rules:** Retired immutable Receiving Documents version 2 and published version 3 with 1–10 required JPEG, PNG, HEIC, or HEIF photos, limited to 6 MB each. These are documented as assumed pilot limits and can change only through a new version.
+
+**Submission:** Enabled Save only for Receiving Documents in the approved frontend. It validates the typed uploader name and photo rules, requests short-lived signed upload URLs, uploads directly to private Supabase Storage, retries safely with one idempotency key, and reports success or an actionable error inline.
+
+**Backend:** Added the private `qa-record-attachments` bucket, server-only public-submission rate events, service-role-only rate and commit transactions, attachment field identity, and the `receiving-documents-submit` Edge Function. The service restricts browser origins, rate-limits a secret-salted IP fingerprint, independently downloads and hashes every upload, moves verified objects out of the pending prefix, and atomically commits immutable record and attachment metadata.
+
+**Admin:** Updated `admin-records` to issue 10-minute private viewing links without returning storage paths. Completed record pages show attachment thumbnails that open the original private image.
+
+**Verification:** Local database reset applied all nine migrations. All 77 pgTAP checks and 14 application tests passed; lint, TypeScript, the Next.js production build, static generation, database lint, and database advisors passed. A local full-path test created a signed upload, stored a test image, verified its hash, committed one version-3 record with one attachment, and confirmed one private Storage object; the local database was reset afterward. Hosted migration and live deployment verification are recorded separately below after release.
+
 ## 2026-12-01 — Protected recorded-form admin browser
 
 **Owner decision:** Add an admin dashboard that follows the same region and log-folder structure as the public app but shows recorded, completed forms instead of blank templates. Protect it through Vercel while application login remains deferred.

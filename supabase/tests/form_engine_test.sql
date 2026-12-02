@@ -52,17 +52,17 @@ SELECT is(
     FROM public.form_versions version
     JOIN public.form_templates template ON template.id = version.form_template_id
     WHERE template.key = 'receiving-documents'
-      AND version.version = 2
+      AND version.version = 3
       AND version.status = 'published'
   ),
   1::bigint,
-  'Receiving Documents version 2 is published'
+  'Receiving Documents version 3 is published'
 );
 SELECT is(
   (
     SELECT definition ->> 'frequency'
     FROM public.form_versions
-    WHERE id = '10000000-0000-0000-0000-000000000221'
+    WHERE id = '10000000-0000-0000-0000-000000000231'
   ),
   'Each delivery',
   'published definition preserves the current frequency'
@@ -71,7 +71,7 @@ SELECT is(
   (
     SELECT (definition #>> '{sections,0,fields,0,required}')::boolean
     FROM public.form_versions
-    WHERE id = '10000000-0000-0000-0000-000000000221'
+    WHERE id = '10000000-0000-0000-0000-000000000231'
   ),
   true,
   'Receiving Documents requires at least one delivery-document photo'
@@ -109,7 +109,7 @@ SELECT throws_ok(
   $$
     UPDATE public.form_versions
     SET definition = '{"changed":true}'::jsonb
-    WHERE id = '10000000-0000-0000-0000-000000000221'
+    WHERE id = '10000000-0000-0000-0000-000000000231'
   $$,
   '55000',
   'published form versions are immutable except for retirement',
@@ -118,7 +118,7 @@ SELECT throws_ok(
 SELECT throws_ok(
   $$
     DELETE FROM public.form_versions
-    WHERE id = '10000000-0000-0000-0000-000000000221'
+    WHERE id = '10000000-0000-0000-0000-000000000231'
   $$,
   '55000',
   'published form versions cannot be deleted',
@@ -134,20 +134,20 @@ INSERT INTO public.form_versions (
   definition
 )
 VALUES (
-  '10000000-0000-0000-0000-000000000212',
+  '10000000-0000-0000-0000-000000000213',
   '10000000-0000-0000-0000-000000000001',
   '10000000-0000-0000-0000-000000000201',
-  3,
+  4,
   'draft',
   '{}'::jsonb
 );
 DELETE FROM public.form_versions
-WHERE id = '10000000-0000-0000-0000-000000000212';
+WHERE id = '10000000-0000-0000-0000-000000000213';
 SELECT is(
   (
     SELECT count(*)
     FROM public.form_versions
-    WHERE id = '10000000-0000-0000-0000-000000000212'
+    WHERE id = '10000000-0000-0000-0000-000000000213'
   ),
   0::bigint,
   'draft definitions may be discarded'
@@ -274,7 +274,7 @@ SELECT set_config(
 );
 
 SELECT is((SELECT count(*) FROM public.form_templates), 1::bigint, 'operator sees one assigned template');
-SELECT is((SELECT count(*) FROM public.form_versions), 2::bigint, 'operator sees published and retired assigned versions');
+SELECT is((SELECT count(*) FROM public.form_versions), 3::bigint, 'operator sees published and retired assigned versions');
 SELECT is((SELECT count(*) FROM public.region_form_assignments), 1::bigint, 'operator sees one region form assignment');
 SELECT is(
   (SELECT count(*) FROM public.form_templates WHERE key = 'other-tenant-form'),

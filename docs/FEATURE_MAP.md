@@ -8,8 +8,8 @@ Status values: `working-demo`, `foundation`, `planned`, `blocked`, `retired`.
 | Hosting | Vercel frontend | foundation | The approved root interface is live as a read-only static site at `https://qa-forms-khaki.vercel.app`. Automatic deployment from `main` is pending installation of the Vercel GitHub integration. | 3 |
 | Forms | Existing JSON form definitions | working-demo | Real forms live under `regions/*/logs`, `plant/`, and `forms/samples/`. | 3 |
 | Forms | Paper-sheet and card rendering | working-demo | Root demo renders the approved layouts; entries are not persisted. | 3 |
-| Forms | Validated, versioned form schema | foundation | Receiving Documents is the pilot: version 1 remains immutable and retired; version 2 requires a delivery-document photo. Other field types and forms remain to be added. | 3 |
-| Forms | Receiving Documents definition | foundation | Published version 2 is assigned to Receiving & Shipping, classified as internal tracking, configured to save without approval, and accepts the required typed uploader name without login. At least one delivery-document photo is required; accepted formats and limits remain to be selected. | 3–4 |
+| Forms | Validated, versioned form schema | foundation | Receiving Documents is the pilot: versions 1 and 2 remain immutable and retired; version 3 publishes exact photo limits. Other field types and forms remain to be added. | 3 |
+| Forms | Receiving Documents definition | working-demo | Published version 3 is assigned to Receiving & Shipping, classified as internal tracking, saves without approval, and accepts the required typed uploader name without login. It requires 1–10 JPEG, PNG, HEIC, or HEIF photos up to 6 MB each. | 3–4 |
 | Backend | Next.js backend foundation | foundation | `app/` contains Supabase clients, the health route, tests, and CI. The temporary replacement frontend shell was removed. | 1 |
 | Backend | Local Supabase stack | foundation | `supabase/config.jsonc` is initialized; startup verification is tracked in the phase report/change log. | 1 |
 | Backend | Hosted Supabase project | foundation | Dedicated `qa-forms` project `fhmcntcvvcwxmikipjgu` is active in `us-west-1`; Phase 2 tenancy migration and RLS are deployed. | 2 |
@@ -18,12 +18,12 @@ Status values: `working-demo`, `foundation`, `planned`, `blocked`, `retired`.
 | Identity | Shared-device login | planned | The owner deferred the login experience. Existing username/PIN routes are provisional, disconnected, and must not be treated as final. | 2 |
 | Identity | QA/admin authentication and MFA | planned | Database MFA enforcement exists locally, but enrollment and sign-in design are deferred with the overall login decision. | 2 |
 | Identity | Admin-created users | planned | Server-side provisioning scaffolding exists, but first-admin setup and user-management UI are deferred with login. | 2 |
-| Records | Draft save | planned | Demo inputs are temporary and the Save button is disabled. | 4 |
+| Records | Draft save | planned | Receiving Documents completes immediately by design and does not use drafts. Draft persistence for regulated forms remains unimplemented. | 4 |
 | Records | Human approval gate | planned | Drafts will save immediately but become immutable official records only after authorized human approval. | 4 |
 | Records | Submit, append-only revisions, signatures, audit events | planned | Not implemented; Phase 4 will preserve rejected and corrected revisions. | 4 |
-| Records | Photo and document attachments | planned | During the hybrid rollout, forms with a paper counterpart require at least one clear completed-paper-log photo. `noPaper` forms are excluded; Receiving Documents instead requires a delivery-document photo. The demo can preview local images, but private Supabase Storage is not connected. | 4 |
+| Records | Photo and document attachments | foundation | Receiving Documents uses signed uploads to the private `qa-record-attachments` bucket, server verification, SHA-256 metadata, and short-lived admin viewing links. Attachment rules for other forms remain versioned but undecided. | 4 |
 | Records | Immutable recorded-form index | foundation | `log_records` preserves the exact region, template version, answers, attribution, event/receipt times, source, and idempotency key. Records and attachment metadata cannot be updated or deleted. Submission transactions and revision chains remain Phase 4 work. | 4 |
-| Admin | Protected recorded-form browser | foundation | `https://qa-forms-admin.vercel.app` mirrors the existing region/log folders and renders each stored snapshot using its exact form version. Vercel Authentication protects every URL; the verified current state is empty because public saving is not connected. | 4 |
+| Admin | Protected recorded-form browser | working-demo | `https://qa-forms-admin.vercel.app` mirrors the existing region/log folders, renders each snapshot using its exact form version, and displays private attachment previews through 10-minute signed links. Vercel Authentication protects every URL. | 4 |
 | QA | Review, deviations, corrective actions | planned | Not implemented. | 5 |
 | Scheduling | Requirements and expected checks | planned | Not implemented. | 5 |
 | Audit | Search, lot history, PDF/CSV/audit package export | planned | Not implemented. | 6 |

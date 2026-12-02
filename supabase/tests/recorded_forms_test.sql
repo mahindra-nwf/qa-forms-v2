@@ -1,10 +1,45 @@
 BEGIN;
-SELECT plan(15);
+SELECT plan(30);
 
 SELECT has_table('public', 'log_records', 'recorded forms table exists');
 SELECT has_table('public', 'record_attachments', 'record attachment metadata table exists');
 SELECT has_column('public', 'log_records', 'answers', 'records preserve submitted answers');
 SELECT has_column('public', 'log_records', 'form_version_id', 'records preserve the exact form version');
+SELECT has_column('public', 'record_attachments', 'field_id', 'attachments preserve their form field');
+SELECT has_table('public', 'public_submission_rate_events', 'public submission rate events are server-only');
+
+SELECT is(
+  (SELECT count(*) FROM storage.buckets WHERE id = 'qa-record-attachments'),
+  1::bigint,
+  'the private record attachment bucket exists'
+);
+SELECT ok(
+  (SELECT NOT public FROM storage.buckets WHERE id = 'qa-record-attachments'),
+  'the record attachment bucket is private'
+);
+SELECT is(
+  (SELECT file_size_limit FROM storage.buckets WHERE id = 'qa-record-attachments'),
+  6291456::bigint,
+  'the attachment bucket enforces the published 6 MB limit'
+);
+SELECT ok(
+  (
+    SELECT allowed_mime_types @> array['image/jpeg', 'image/png', 'image/heic', 'image/heif']::text[]
+    FROM storage.buckets
+    WHERE id = 'qa-record-attachments'
+  ),
+  'the attachment bucket allows only the published image formats'
+);
+SELECT is(
+  (
+    SELECT version
+    FROM public.form_versions
+    WHERE form_template_id = '10000000-0000-0000-0000-000000000201'
+      AND status = 'published'
+  ),
+  3,
+  'Receiving Documents version 3 publishes the attachment limits'
+);
 
 SELECT ok(
   (
@@ -15,6 +50,33 @@ SELECT ok(
       AND class.relname IN ('log_records', 'record_attachments')
   ),
   'RLS is enabled and forced on recorded form tables'
+);
+
+SELECT ok(
+  (
+    SELECT class.relrowsecurity AND class.relforcerowsecurity
+    FROM pg_class class
+    JOIN pg_namespace namespace ON namespace.oid = class.relnamespace
+    WHERE namespace.nspname = 'public'
+      AND class.relname = 'public_submission_rate_events'
+  ),
+  'RLS is enabled and forced on public submission rate events'
+);
+SELECT ok(
+  NOT has_table_privilege('anon', 'public.public_submission_rate_events', 'SELECT'),
+  'anonymous clients cannot read submission rate events'
+);
+SELECT ok(
+  NOT has_function_privilege('anon', 'public.commit_receiving_documents(uuid,uuid,text,timestamptz,jsonb)', 'EXECUTE'),
+  'anonymous clients cannot commit Receiving Documents directly'
+);
+SELECT ok(
+  NOT has_function_privilege('authenticated', 'public.commit_receiving_documents(uuid,uuid,text,timestamptz,jsonb)', 'EXECUTE'),
+  'authenticated clients cannot bypass the submission service'
+);
+SELECT ok(
+  has_function_privilege('service_role', 'public.commit_receiving_documents(uuid,uuid,text,timestamptz,jsonb)', 'EXECUTE'),
+  'the server role can commit a validated Receiving Documents record'
 );
 
 SELECT ok(
@@ -77,6 +139,43 @@ SELECT throws_ok(
   'recorded forms and attachments are immutable',
   'recorded form snapshots cannot be edited'
 );
+
+SELECT is(
+  public.commit_receiving_documents(
+    '40000000-0000-0000-0000-000000000003',
+    '40000000-0000-0000-0000-000000000013',
+    'Receiving Tester',
+    now(),
+    '[{
+      "id":"40000000-0000-0000-0000-000000000030",
+      "storage_path":"10000000-0000-0000-0000-000000000001/10000000-0000-0000-0000-000000000010/40000000-0000-0000-0000-000000000003/40000000-0000-0000-0000-000000000030.jpg",
+      "file_name":"delivery.jpg",
+      "content_type":"image/jpeg",
+      "byte_size":1024,
+      "sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }]'::jsonb
+  ),
+  '40000000-0000-0000-0000-000000000003'::uuid,
+  'the server transaction commits a Receiving Documents record'
+);
+SELECT is(
+  (
+    SELECT form_version_id
+    FROM public.log_records
+    WHERE id = '40000000-0000-0000-0000-000000000003'
+  ),
+  '10000000-0000-0000-0000-000000000231'::uuid,
+  'the committed record is bound to exact published version 3'
+);
+SELECT is(
+  (
+    SELECT field_id
+    FROM public.record_attachments
+    WHERE id = '40000000-0000-0000-0000-000000000030'
+  ),
+  'documents',
+  'the committed attachment remains bound to the documents field'
+);
 SELECT throws_ok(
   $$DELETE FROM public.log_records WHERE id = '40000000-0000-0000-0000-000000000001'$$,
   '55000',
@@ -122,7 +221,7 @@ SELECT set_config(
 );
 SELECT is(
   (SELECT count(*) FROM public.log_records),
-  1::bigint,
+  2::bigint,
   'MFA-authenticated admin can read facility records'
 );
 

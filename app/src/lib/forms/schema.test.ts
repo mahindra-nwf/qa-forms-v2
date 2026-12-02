@@ -45,6 +45,15 @@ describe("formDefinitionSchema", () => {
     );
   });
 
+  it("rejects Receiving Documents without versioned photo limits", () => {
+    const changed = structuredClone(receivingDocuments);
+    delete changed.sections[0].fields[0].maxBytes;
+
+    expect(() => receivingDocumentsDefinitionSchema.parse(changed)).toThrow(
+      "Receiving Documents requires the published photo limits",
+    );
+  });
+
   it("rejects unknown field types", () => {
     const changed = structuredClone(receivingDocuments);
     changed.sections[0].fields[0].type = "file";

@@ -9,6 +9,10 @@ const photoFieldSchema = z
     type: z.literal("photos"),
     big: z.boolean().optional(),
     required: z.boolean().optional(),
+    minFiles: z.number().int().positive().optional(),
+    maxFiles: z.number().int().positive().optional(),
+    maxBytes: z.number().int().positive().optional(),
+    allowedMimeTypes: z.array(z.string().min(1)).min(1).optional(),
   })
   .strict();
 
@@ -58,6 +62,20 @@ export const receivingDocumentsDefinitionSchema = formDefinitionSchema.superRefi
       context.addIssue({
         code: "custom",
         message: "Receiving Documents requires at least one document photo",
+      });
+    }
+
+    if (
+      documents?.type !== "photos" ||
+      documents.minFiles !== 1 ||
+      documents.maxFiles !== 10 ||
+      documents.maxBytes !== 6 * 1024 * 1024 ||
+      documents.allowedMimeTypes?.join(",") !==
+        "image/jpeg,image/png,image/heic,image/heif"
+    ) {
+      context.addIssue({
+        code: "custom",
+        message: "Receiving Documents requires the published photo limits",
       });
     }
 

@@ -31,9 +31,9 @@ const fixture = adminRecordsSchema.parse({
   ],
   versions: [
     {
-      id: "10000000-0000-0000-0000-000000000221",
+      id: "10000000-0000-0000-0000-000000000231",
       form_template_id: "10000000-0000-0000-0000-000000000201",
-      version: 2,
+      version: 3,
       status: "published",
       definition: { sections: [] },
     },
@@ -43,7 +43,7 @@ const fixture = adminRecordsSchema.parse({
       id: "40000000-0000-0000-0000-000000000001",
       region_id: "10000000-0000-0000-0000-000000000104",
       form_template_id: "10000000-0000-0000-0000-000000000201",
-      form_version_id: "10000000-0000-0000-0000-000000000221",
+      form_version_id: "10000000-0000-0000-0000-000000000231",
       status: "completed",
       answers: { uploader: "Test Recorder" },
       submitted_by_name: "Test Recorder",
@@ -52,7 +52,19 @@ const fixture = adminRecordsSchema.parse({
       source: "digital",
     },
   ],
-  attachments: [],
+  attachments: [
+    {
+      id: "40000000-0000-0000-0000-000000000030",
+      log_record_id: "40000000-0000-0000-0000-000000000001",
+      field_id: "documents",
+      file_name: "delivery.jpg",
+      content_type: "image/jpeg",
+      byte_size: 1024,
+      sha256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      created_at: "2026-12-01T23:45:01.000Z",
+      view_url: "https://example.invalid/signed-delivery.jpg",
+    },
+  ],
 });
 
 describe("recorded form hierarchy", () => {
@@ -63,7 +75,10 @@ describe("recorded form hierarchy", () => {
     expect(hierarchy[0].forms[0].records[0].answers).toEqual({
       uploader: "Test Recorder",
     });
-    expect(hierarchy[0].forms[0].records[0].version?.version).toBe(2);
+    expect(hierarchy[0].forms[0].records[0].version?.version).toBe(3);
+    expect(hierarchy[0].forms[0].records[0].attachments[0].field_id).toBe(
+      "documents",
+    );
   });
 
   it("rejects record payloads that are missing the exact form version", () => {

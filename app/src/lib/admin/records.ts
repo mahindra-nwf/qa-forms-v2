@@ -49,11 +49,13 @@ const recordSchema = z.object({
 const attachmentSchema = z.object({
   id: databaseId,
   log_record_id: databaseId,
+  field_id: z.string(),
   file_name: z.string(),
   content_type: z.string(),
   byte_size: z.number().int().positive(),
   sha256: z.string().regex(/^[0-9a-f]{64}$/),
   created_at: z.iso.datetime(),
+  view_url: z.url().nullable(),
 });
 
 export const adminRecordsSchema = z.object({

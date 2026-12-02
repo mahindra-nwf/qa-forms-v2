@@ -9,7 +9,17 @@
     {
       "title": "Document pages",
       "fields": [
-        { "id": "documents", "label": "", "type": "photos", "big": true, "required": true }
+        {
+          "id": "documents",
+          "label": "",
+          "type": "photos",
+          "big": true,
+          "required": true,
+          "minFiles": 1,
+          "maxFiles": 10,
+          "maxBytes": 6291456,
+          "allowedMimeTypes": ["image/jpeg", "image/png", "image/heic", "image/heif"]
+        }
       ]
     },
     {

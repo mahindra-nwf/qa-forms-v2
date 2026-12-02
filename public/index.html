@@ -29,6 +29,9 @@
   .count.zero { color: var(--danger); }
   button { font: inherit; border-radius: 8px; border: 1px solid var(--line); background: var(--card); padding: 8px 14px; cursor: pointer; }
   button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .save-state { min-height: 22px; }
+  .save-state.error { color: var(--danger); font-weight: 600; }
+  .save-state.success { color: #256b45; font-weight: 600; }
   button.link { border: 0; background: none; color: var(--danger); padding: 6px 8px; }
   .empty { background: var(--card); border: 1px dashed var(--line); border-radius: 10px; padding: 20px; color: var(--muted); text-align: center; }
   .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
@@ -190,7 +193,10 @@ const sheetIcon = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" s
 // build-static.js flips this to true for the GitHub Pages demo: data comes from saved .json files
 // next to the page, and adding or removing log sheets is turned off.
 const STATIC = false;
-if (STATIC) document.querySelector('header small').textContent = 'Demo · read-only';
+if (STATIC) document.querySelector('header small').textContent = 'Live · connected';
+const SUBMIT_URL = location.hostname === 'localhost' || location.hostname === '127.0.0.1'
+  ? 'http://127.0.0.1:56421/functions/v1/receiving-documents-submit'
+  : 'https://fhmcntcvvcwxmikipjgu.supabase.co/functions/v1/receiving-documents-submit';
 const api = async (url, opts) => {
   if (STATIC) url = url.slice(1) + (url.endsWith('.json') ? '' : '.json');
   // no-cache: always check for a newer copy, so edits show up right after a deploy
@@ -446,7 +452,7 @@ function input(f, name, preset) {
   if (f.type === 'textarea') return `<textarea ${n} rows="2">${esc(value || '')}</textarea>`;
   if (f.type === 'checkbox') return `<label class="check"><input type="checkbox" ${n}>${esc(f.checkLabel || '')}</label>`;
   // Several document photos for one row (BOL, invoice…); each photo gets a type (big upload boxes: images only, no type). Files live on the element (el.docs).
-  if (f.type === 'photos') return `<div class="docs" data-docs data-name="${esc(name)}" data-types="${f.big ? '' : esc((f.docTypes || ['BOL', 'Invoice', 'Packing slip', 'COA', 'Other']).join('|'))}">
+  if (f.type === 'photos') return `<div class="docs" data-docs data-name="${esc(name)}" data-types="${f.big ? '' : esc((f.docTypes || ['BOL', 'Invoice', 'Packing slip', 'COA', 'Other']).join('|'))}" data-max-files="${f.maxFiles || ''}" data-max-bytes="${f.maxBytes || ''}" data-allowed-types="${esc((f.allowedMimeTypes || []).join('|'))}">
     <div class="doc-list"></div>
     ${f.big ? `<div class="doc-add big"><label class="photo-btn">Upload from device<input type="file" accept="image/*" multiple hidden data-docadd></label>
     <label class="photo-btn">Open camera<input type="file" accept="image/*" capture="environment" hidden data-docadd></label></div></div>` : `<div class="doc-add"><label class="photo-btn">Take photo<input type="file" accept="image/*" capture="environment" hidden data-docadd></label>
@@ -685,6 +691,7 @@ const showSheet = (p, file) => renderSheet(productUrl(p) + '/' + encodeURICompon
 
 async function renderSheet(url, backHref, backLabel) {
   const s = await api(url);
+  const canSave = url.endsWith('/receiving-documents.json');
   app.innerHTML = `
     <a class="crumb" href="${backHref}">← ${esc(backLabel)}</a>
     <div class="sheethead">
@@ -699,11 +706,125 @@ async function renderSheet(url, backHref, backLabel) {
         ${sectionBody(sec)}
       </section>`).join('')}
       ${s.noPaper ? "" : photoSection()}
-      <div class="bar"><span class="sub">Preview: entries aren't saved yet.</span><button class="primary" disabled>Save</button></div>
+      <div class="bar"><span class="sub save-state" data-save-status role="status" aria-live="polite" tabindex="-1">${canSave ? 'Photos are stored privately when you save.' : "Preview: entries aren't saved yet."}</span><button type="submit" class="primary" data-save ${canSave ? '' : 'disabled'}>Save</button></div>
       ${s.footer ? `<footer class="docfoot">${s.footer.map(l => `<div>${esc(l)}</div>`).join('')}</footer>` : ''}
     </form>`;
+  const form = app.querySelector('form.sheet');
   wireSheet(s);
-  wirePhotos(app.querySelector('form.sheet'));
+  wirePhotos(form);
+  if (canSave) wireReceivingDocumentsSubmit(form);
+}
+
+async function submissionRequest(body) {
+  const result = await fetch(SUBMIT_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  const data = await result.json().catch(() => ({}));
+  if (!result.ok) throw new Error(data.error || 'The record could not be saved.');
+  return data;
+}
+
+async function fileSha256(file) {
+  const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+  return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function wireReceivingDocumentsSubmit(form) {
+  const button = form.querySelector('[data-save]');
+  const status = form.querySelector('[data-save-status]');
+  const documents = form.querySelector('[data-docs][data-name="documents"]');
+  const uploader = form.elements.namedItem('uploader');
+  const idempotencyKey = crypto.randomUUID();
+  let pending;
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (button.disabled) return;
+    const files = (documents.docs || []).map(item => item.file);
+    const name = uploader.value.trim();
+    const maxFiles = Number(documents.dataset.maxFiles) || 10;
+    const maxBytes = Number(documents.dataset.maxBytes) || 6 * 1024 * 1024;
+    const allowed = new Set(documents.dataset.allowedTypes.split('|').filter(Boolean));
+    const invalid = files.find(file => file.size < 1 || file.size > maxBytes || !allowed.has(file.type));
+    if (name.length < 2 || name.length > 120) {
+      status.textContent = 'Enter the uploader’s full name before saving.';
+      status.className = 'sub save-state error';
+      uploader.focus();
+      return;
+    }
+    if (!files.length || files.length > maxFiles || invalid) {
+      status.textContent = invalid
+        ? 'Use JPEG, PNG, HEIC, or HEIF photos no larger than 6 MB each.'
+        : `Add between 1 and ${maxFiles} document photos.`;
+      status.className = 'sub save-state error';
+      status.focus();
+      return;
+    }
+
+    button.disabled = true;
+    button.textContent = 'Saving…';
+    status.textContent = 'Preparing private photo upload…';
+    status.className = 'sub save-state';
+    form.querySelectorAll('input[type="file"]').forEach(input => input.disabled = true);
+    uploader.readOnly = true;
+
+    try {
+      const eventAt = pending?.eventAt || new Date().toISOString();
+      if (!pending) {
+        const started = await submissionRequest({
+          action: 'start',
+          files: files.map(file => ({ name: file.name, type: file.type, size: file.size }))
+        });
+        pending = {
+          recordId: started.recordId,
+          eventAt,
+          uploads: started.uploads.map((upload, index) => ({ ...upload, file: files[index], uploaded: false }))
+        };
+      }
+
+      for (let index = 0; index < pending.uploads.length; index++) {
+        const upload = pending.uploads[index];
+        if (upload.uploaded) continue;
+        status.textContent = `Uploading photo ${index + 1} of ${pending.uploads.length}…`;
+        const result = await fetch(upload.uploadUrl, {
+          method: 'PUT',
+          headers: { 'Content-Type': upload.type },
+          body: upload.file
+        });
+        if (!result.ok) throw new Error(`Photo ${index + 1} could not be uploaded.`);
+        upload.uploaded = true;
+      }
+
+      status.textContent = 'Verifying photos and saving the record…';
+      const attachments = await Promise.all(pending.uploads.map(async upload => ({
+        id: upload.id,
+        pendingPath: upload.path,
+        name: upload.name,
+        type: upload.type,
+        size: upload.size,
+        sha256: await fileSha256(upload.file)
+      })));
+      const saved = await submissionRequest({
+        action: 'finalize',
+        recordId: pending.recordId,
+        idempotencyKey,
+        uploaderName: name,
+        eventAt: pending.eventAt,
+        attachments
+      });
+      status.textContent = `Saved successfully. Record ${saved.recordId.slice(0, 8)} is now in the admin dashboard.`;
+      status.className = 'sub save-state success';
+      button.textContent = 'Saved';
+    } catch (error) {
+      status.textContent = `${error.message} Tap Retry to continue with the same photos.`;
+      status.className = 'sub save-state error';
+      status.focus();
+      button.disabled = false;
+      button.textContent = 'Retry';
+    }
+  });
 }
 
 // Every log has a photo section: while the plant is not fully digital, QA photographs the paper
