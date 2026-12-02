@@ -14,7 +14,7 @@ Newest entries first. Every entry records what changed, why, affected files or s
 
 **Files/schema:** `app/src/lib/forms/schema.ts`, `app/src/lib/forms/schema.test.ts`, `scripts/generate-form-catalog.mjs`, `supabase/migrations/20261202003348_publish_form_catalog.sql`, `supabase/tests/form_engine_test.sql`, `supabase/tests/tenancy_rls_test.sql`, and shared project documentation.
 
-**Verification:** Local database reset applied all ten migrations. All 81 pgTAP checks passed, including five-region/53-template/53-assignment counts, version immutability, RLS isolation, and MFA rules. All 15 application tests passed, including the six form-schema checks across all 53 definitions. ESLint, TypeScript, the Next.js production build, static generation, database lint, and all warning-level database advisors passed. Hosted checks are recorded when this catalog release is deployed.
+**Verification:** Local database reset applied all ten migrations. All 81 pgTAP checks passed, including five-region/53-template/53-assignment counts, version immutability, RLS isolation, and MFA rules. All 15 application tests passed, including the six form-schema checks across all 53 definitions. ESLint, TypeScript, the Next.js production build, static generation, database lint, and all warning-level database advisors passed. Hosted migration `publish_form_catalog` applied successfully. Hosted Supabase then reported 5 Northwest Frozen regions, 53 templates, 53 assignments, 53 published current versions, all 52 non-exception templates carrying the strict regulated defaults, and no warning-level security, performance, or health issues.
 
 ## 2026-12-01 — Receiving Documents end-to-end save and private photos
 
