@@ -2,6 +2,16 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-02 — Public MVP admin and real-record timestamp fix
+
+**Real saved records:** Updated the admin payload parser to accept the timezone-offset timestamps returned by Supabase/PostgREST, including microseconds and `+00:00`. The previous UTC-only parser rejected a valid Receiving Documents record and caused the dashboard to show “Recorded forms are unavailable” even though its database row, attachment metadata, and private Storage object were present. Added a regression test using the exact timestamp shape.
+
+**Temporary public testing:** Disabled Vercel Authentication on `qa-forms-admin` at the owner's request while the MVP is being built and tested. The server-only Supabase bridge and private Storage bucket remain unchanged, but anyone with the dashboard URL can now view log data and the short-lived signed image links embedded in record pages. Access control must be restored before broader or production use.
+
+**Files:** `app/src/lib/admin/records.ts`, `app/src/lib/admin/records.test.ts`, `CLAUDE.md`, `docs/FEATURE_MAP.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, and `docs/CHANGELOG.md`. No database record, attachment metadata, or Storage object was changed or deleted.
+
+**Verification:** All 35 application tests passed. ESLint, TypeScript, and the Next.js production build passed. Admin deployment `dpl_VKEYEto9DSmN7hfFcDD7xi1f9Vp1` reached `READY` with no alias error. An unauthenticated request to the exact saved Receiving Documents route returned HTTP 200 without redirecting and rendered the record id, Attachments section, `image.jpg`, and an image element; the unavailable-data message was absent. Vercel project settings report SSO protection disabled.
+
 ## 2026-12-02 — Stable frontend-to-catalog form identity
 
 **One identity rule:** Added `form-identity.js` as the shared source for converting a region code and JSON filename into the immutable Supabase template key. Both the public server and catalog generator use it, eliminating a duplicated naming rule that could otherwise send a future draft to the wrong template.

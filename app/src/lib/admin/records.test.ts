@@ -99,6 +99,15 @@ describe("recorded form hierarchy", () => {
     expect(() => adminRecordsSchema.parse(changed)).toThrow();
   });
 
+  it("accepts the timezone-offset timestamps returned by Supabase", () => {
+    const changed = structuredClone(fixture);
+    changed.records[0].event_at = "2026-12-03T00:46:27.561632+00:00";
+    changed.records[0].received_at = "2026-12-03T00:46:27.561632+00:00";
+    changed.attachments[0].created_at = "2026-12-03T00:46:27.561632+00:00";
+
+    expect(() => adminRecordsSchema.parse(changed)).not.toThrow();
+  });
+
   it("binds an approved record to its complete revision history", () => {
     const changed = structuredClone(fixture);
     changed.records[0].submitted_by_name = null;

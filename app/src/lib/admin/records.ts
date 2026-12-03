@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 const databaseId = z.string().regex(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i);
+const databaseTimestamp = z.iso.datetime({ offset: true });
 
 const regionSchema = z.object({
   id: databaseId,
@@ -42,8 +43,8 @@ const recordSchema = z.object({
   answers: z.record(z.string(), z.unknown()),
   submitted_by_user_id: databaseId.nullable(),
   submitted_by_name: z.string().nullable(),
-  event_at: z.iso.datetime(),
-  received_at: z.iso.datetime(),
+  event_at: databaseTimestamp,
+  received_at: databaseTimestamp,
   source: z.enum(["digital", "paper_transcribed"]),
 });
 
@@ -56,7 +57,7 @@ const attachmentSchema = z.object({
   content_type: z.string(),
   byte_size: z.number().int().positive(),
   sha256: z.string().regex(/^[0-9a-f]{64}$/),
-  created_at: z.iso.datetime(),
+  created_at: databaseTimestamp,
   view_url: z.url().nullable(),
 });
 
@@ -66,8 +67,8 @@ const workflowSchema = z.object({
   status: z.literal("approved"),
   created_by_user_id: databaseId,
   current_revision_id: databaseId,
-  created_at: z.iso.datetime(),
-  updated_at: z.iso.datetime(),
+  created_at: databaseTimestamp,
+  updated_at: databaseTimestamp,
 });
 
 const revisionSchema = z.object({
@@ -75,14 +76,14 @@ const revisionSchema = z.object({
   workflow_id: databaseId,
   revision_number: z.number().int().positive(),
   previous_revision_id: databaseId.nullable(),
-  event_at: z.iso.datetime(),
+  event_at: databaseTimestamp,
   answers: z.record(z.string(), z.unknown()),
   origin: z.enum(["initial", "correction"]),
   created_by_user_id: databaseId,
   correction_reason: z.string().nullable(),
   previous_hash: z.string().regex(/^[0-9a-f]{64}$/).nullable(),
   revision_hash: z.string().regex(/^[0-9a-f]{64}$/),
-  created_at: z.iso.datetime(),
+  created_at: databaseTimestamp,
 });
 
 const signatureSchema = z.object({
@@ -92,8 +93,8 @@ const signatureSchema = z.object({
   signed_by_user_id: databaseId,
   meaning: z.enum(["performed_by", "corrected_by", "verified_by", "approved_by"]),
   revision_hash: z.string().regex(/^[0-9a-f]{64}$/),
-  reauthenticated_at: z.iso.datetime(),
-  signed_at: z.iso.datetime(),
+  reauthenticated_at: databaseTimestamp,
+  signed_at: databaseTimestamp,
 });
 
 const reviewSchema = z.object({
@@ -103,8 +104,8 @@ const reviewSchema = z.object({
   reviewer_user_id: databaseId,
   decision: z.enum(["needs_correction", "approved"]),
   comments: z.string().nullable(),
-  reauthenticated_at: z.iso.datetime(),
-  reviewed_at: z.iso.datetime(),
+  reauthenticated_at: databaseTimestamp,
+  reviewed_at: databaseTimestamp,
 });
 
 const auditEventSchema = z.object({
@@ -121,7 +122,7 @@ const auditEventSchema = z.object({
     "revision_approved",
   ]),
   details: z.record(z.string(), z.unknown()),
-  occurred_at: z.iso.datetime(),
+  occurred_at: databaseTimestamp,
 });
 
 const profileSchema = z.object({
@@ -130,7 +131,7 @@ const profileSchema = z.object({
 });
 
 export const adminRecordsSchema = z.object({
-  generatedAt: z.iso.datetime(),
+  generatedAt: databaseTimestamp,
   regions: z.array(regionSchema),
   assignments: z.array(assignmentSchema),
   templates: z.array(templateSchema),
