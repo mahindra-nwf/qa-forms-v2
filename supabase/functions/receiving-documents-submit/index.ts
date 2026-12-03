@@ -14,7 +14,6 @@ const allowedTypes = new Map([
 ]);
 const allowedOrigins = new Set([
   "https://nwf-qa-forms.vercel.app",
-  "https://qa-forms-khaki.vercel.app",
   "http://localhost:8080",
   "http://127.0.0.1:8080",
 ]);

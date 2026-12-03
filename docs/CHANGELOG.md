@@ -2,6 +2,16 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-03 — Disconnected the former frontend URL
+
+**Single public address:** Disconnected `qa-forms-khaki.vercel.app` from the current v2 Vercel project at the owner's request. `https://nwf-qa-forms.vercel.app` is now the only supported production frontend address.
+
+**Backend cleanup:** Removed the former origin from Receiving Documents submission, regulated draft access, and regulated attachment upload. Local development origins remain allowed, but hosted browser submissions must now originate from `https://nwf-qa-forms.vercel.app`.
+
+**Files:** `CLAUDE.md`, `docs/FEATURE_MAP.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/CHANGELOG.md`, `supabase/functions/receiving-documents-submit/index.ts`, `supabase/functions/regulated-records/index.ts`, and `supabase/functions/regulated-uploads/index.ts`. No database row, attachment, Storage object, form definition, or security policy changed.
+
+**Verification:** Vercel lists only `nwf-qa-forms.vercel.app` on the current v2 project. The supported URL returned HTTP 200 and the former URL returned HTTP 404. Hosted `receiving-documents-submit` version 4, `regulated-records` version 5, and `regulated-uploads` version 5 are `ACTIVE`; preflights from the supported origin returned HTTP 204 for all three functions, while the former origin returned HTTP 403. All 35 application tests passed, and ESLint, TypeScript, and the Next.js production build passed.
+
 ## 2026-12-03 — Canonical frontend URL changed to nwf-qa-forms
 
 **Public address:** Changed the canonical v2 frontend address from `https://qa-forms-khaki.vercel.app` to `https://nwf-qa-forms.vercel.app`. Renamed the unrelated older Vercel project to `nwf-qa-forms-legacy`, disconnected the requested address from it, and attached the address to the current v2 project `qa-forms`. The prior `qa-forms-khaki` address remains available as a transition fallback.
