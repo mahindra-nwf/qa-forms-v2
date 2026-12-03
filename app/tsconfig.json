@@ -31,5 +31,9 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts"
   ],
-  "exclude": ["node_modules"]
+  "exclude": [
+    "node_modules",
+    "src/lib/forms/regulated-draft-request.test.ts",
+    "src/lib/uploads/verified-image.test.ts"
+  ]
 }

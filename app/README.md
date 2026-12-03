@@ -27,6 +27,13 @@ Server routes that create users or enforce operator lockout also require the ser
 - `POST /api/auth/logout`
 - `GET /api/auth/me`
 - `POST /api/admin/users` (active facility admin with MFA)
+- `GET|POST /api/mcp` (read-only recorded-form and image access for MCP clients)
+
+The MCP endpoint exposes `list_recorded_forms`, `get_recorded_form`, and
+`read_record_image`. Small attachments are returned as MCP image content; larger
+attachments use a new short-lived private link to stay below the hosting response
+limit. The endpoint shares the admin dashboard's temporary public-testing posture
+and must be protected before broader or production use.
 
 ## Verify
 

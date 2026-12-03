@@ -6,7 +6,7 @@ The repository intentionally separates the approved interface from the backend f
 
 - **Approved frontend (repo root):** dependency-free Node server, plain HTML, and JSON form definitions. It remains the product UI baseline at port 8080 locally. Vercel runs `build-static.js` and serves `_site/`. `public/form-data.js` collects a backend-ready snapshot without changing the approved rendering; regulated persistence remains intentionally disconnected.
 - **Backend foundation (`app/`):** Next.js App Router, strict TypeScript, and Supabase SSR clients. During Phase 1 it exposes backend routes at port 3000 and intentionally has no replacement home page.
-- **Admin browser (`app/`):** the first Next.js page mirrors the approved frontend hierarchy as region → log type → recorded forms → completed form. It is deployed as a separate Vercel project, so the public form site remains unchanged. Vercel Authentication is temporarily disabled at the owner's request during MVP development; the dashboard is therefore public and must be protected again before broader or production use.
+- **Admin browser and MCP (`app/`):** the Next.js page mirrors the approved frontend hierarchy as region → log type → recorded forms → completed form. The same deployment exposes a read-only MCP endpoint at `/api/mcp` for direct record and image access by agents. It is deployed as a separate Vercel project, so the public form site remains unchanged. Vercel Authentication is temporarily disabled at the owner's request during MVP development; both surfaces are therefore public and must be protected again before broader or production use.
 
 This separation prevents backend work from changing the approved interface. Integration must preserve the existing frontend design and behavior while replacing its local JSON persistence in planned phases. Form definitions remain at the repo root until Phase 3 creates the validated form engine and an explicit import path.
 
@@ -23,7 +23,7 @@ This separation prevents backend work from changing the approved interface. Inte
 - **Local development:** Docker-backed Supabase configured by `supabase/config.jsonc`. QA Forms uses the isolated `56420–56429` port range so it does not conflict with the existing NutriLabel local stacks. Optional local analytics collection is disabled because Docker Desktop does not expose the log socket Vector expects; core services are unaffected.
 - **Hosted MVP backend:** the dedicated Northwest Frozen Supabase project `qa-forms` (`fhmcntcvvcwxmikipjgu`) in `us-west-1`. Tenancy, the complete five-region/53-form catalog, immutable record storage, private attachments, and the Receiving Documents submission path are deployed there. `app/.env.local` points to its Data API using a publishable client key. The unrelated NutriLabel projects are outside this application's boundary.
 - **Application hosting:** Vercel project `qa-forms` (`prj_cLFUB1IynTO2U5g8jpXBo9DYlmfq`) hosts the approved root frontend only at `https://nwf-qa-forms.vercel.app`; the prior `qa-forms-khaki.vercel.app` address is disconnected. Production deployment `dpl_HzK2vKB8jiPzYxaSBfezbBEUjGHj` is a direct static deployment of `_site/` and contains canonical submission snapshots plus stable catalog identity. Automatic deployment from GitHub `main` is pending installation of the Vercel GitHub integration. Receiving Documents can persist through its exception flow; all regulated forms remain disconnected from persistence until the owner-selected login and workflow screens exist. A separate staging Supabase project is deferred until release preparation.
-- **Admin hosting:** Vercel project `qa-forms-admin` (`prj_4KCJAozmESzk9RMoSmaN1qOA7x8Y`) serves `https://qa-forms-admin.vercel.app` from `app/`. Vercel Authentication is temporarily disabled for owner-directed MVP testing, so pages and the short-lived image links rendered into them are reachable by anyone with the URL. The app still calls the `admin-records` Supabase Edge Function server-to-server with a randomly generated bridge key held only in Vercel encrypted environment variables. Supabase stores only the key hash in deployed function code; the function uses its built-in server secret to read one facility. The public testing posture and temporary bridge must be replaced by owner-approved application authentication before broader or production use.
+- **Admin hosting:** Vercel project `qa-forms-admin` (`prj_4KCJAozmESzk9RMoSmaN1qOA7x8Y`) serves `https://qa-forms-admin.vercel.app` from `app/`, including the MCP endpoint at `/api/mcp`. Vercel Authentication is temporarily disabled for owner-directed MVP testing, so dashboard pages, MCP record enumeration, MCP image responses, and short-lived image links are reachable by anyone with the URL. Both surfaces call the `admin-records` Supabase Edge Function server-to-server with a randomly generated bridge key held only in Vercel encrypted environment variables. Supabase stores only the key hash in deployed function code; the function uses its built-in server secret to read one facility. The public testing posture and temporary bridge must be replaced by owner-approved application authentication before broader or production use.
 - **Staging:** added in Phase 8, before cutover.
 
 ## Security baseline
@@ -38,6 +38,7 @@ This separation prevents backend work from changing the approved interface. Inte
 ## Current backend surface
 
 - `GET /api/health` reports whether the Next.js application can reach the configured Supabase Data API. It never returns keys or internal errors.
+- `GET|POST /api/mcp` is a stateless, read-only MCP server. `list_recorded_forms` returns record and attachment identifiers, `get_recorded_form` returns the exact saved answers/version/history, and `read_record_image` fetches one private attachment through the existing server bridge. Images up to 3,000,000 bytes are returned as base64 MCP image content; larger images return a 10-minute private `resource_link` so the response remains below Vercel's 4.5 MB body limit. Signed URLs and storage paths are never included in the list or record-detail tools.
 - `POST /api/auth/operator-login` signs an operator in with a normalized username and 6–12 digit PIN. Five failed attempts create a durable 15-minute lockout.
 - `POST /api/auth/logout` clears the current browser session.
 - `GET /api/auth/me` returns only the profile, memberships, and regions allowed by RLS.
@@ -48,6 +49,12 @@ This separation prevents backend work from changing the approved interface. Inte
 - `app/src/lib/supabase/server.ts` creates a request-scoped server client.
 - `app/src/lib/supabase/admin.ts` creates a server-only client from `SUPABASE_SECRET_KEY`; it must never be imported by browser code.
 - `app/src/lib/supabase/proxy.ts` refreshes authentication cookies without making Phase 1 pages private.
+
+## Admin MCP image path
+
+`MCP client → qa-forms-admin /api/mcp → loadAdminRecords → admin-records Edge Function → private Supabase Storage signed URL → MCP image content`
+
+The MCP route reuses the dashboard's existing server-only bridge and does not add anonymous database or Storage policies. Each tool call loads current data and a fresh signed URL with `cache: no-store`. Tool annotations mark every operation read-only, non-destructive, and idempotent. Requests with an `Origin` header are limited to the same deployment origin or local development; normal non-browser MCP clients may omit `Origin`. The route and dashboard are intentionally unauthenticated only during owner-directed MVP testing. Because MCP makes systematic enumeration easier than HTML browsing, authentication must cover both surfaces before broader use.
 
 ## Versioned form definitions
 
