@@ -2,6 +2,16 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-03 — Canonical frontend URL changed to nwf-qa-forms
+
+**Public address:** Changed the canonical v2 frontend address from `https://qa-forms-khaki.vercel.app` to `https://nwf-qa-forms.vercel.app`. Renamed the unrelated older Vercel project to `nwf-qa-forms-legacy`, disconnected the requested address from it, and attached the address to the current v2 project `qa-forms`. The prior `qa-forms-khaki` address remains available as a transition fallback.
+
+**Backend continuity:** Added the new frontend origin to the CORS allowlists for Receiving Documents submission, regulated draft access, and regulated attachment upload. The prior origin remains allowed during the transition so existing bookmarks and installed shortcuts do not suddenly lose save access.
+
+**Files:** `README.md`, `CLAUDE.md`, `docs/FEATURE_MAP.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/CHANGELOG.md`, `supabase/functions/receiving-documents-submit/index.ts`, `supabase/functions/regulated-records/index.ts`, and `supabase/functions/regulated-uploads/index.ts`. No database row, attachment, Storage object, form definition, or security policy changed.
+
+**Verification:** Vercel reports `nwf-qa-forms.vercel.app` verified on the current v2 project, alongside the retained transition address. The new root page and `form-data.js` both returned HTTP 200. Hosted `receiving-documents-submit` version 3, `regulated-records` version 4, and `regulated-uploads` version 4 are `ACTIVE`; approved-origin preflights from the new and transition addresses returned HTTP 204 for all three functions, while an unapproved origin returned HTTP 403. All 35 application tests passed, and ESLint, TypeScript, the Next.js production build, and root static generation passed.
+
 ## 2026-12-03 — Removed redundant admin summary counters
 
 **Simpler headers:** Removed the large Records summary card from the admin landing page and recorded-form list header. The smaller counters on region and log-type cards remain the single at-a-glance indicator, so record location stays visible without repeating the same total above the folders.
