@@ -2,6 +2,14 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-03 — Fresh Receiving Documents form after save
+
+**Ready for the next delivery:** A successful Receiving Documents upload now clears the selected photo previews, uploader name, file controls, pending upload state, and submission idempotency key. The Save button returns to its ready state while the successful record confirmation remains visible, so the same tablet can immediately record the next delivery without reloading. Failed saves still retain the same photos and pending record for the existing Retry flow.
+
+**Files:** `public/index.html`, `docs/FEATURE_MAP.md`, and `docs/CHANGELOG.md`. No database schema, stored record, attachment, form definition, or security setting changed.
+
+**Verification:** A local Playwright flow used a mocked submission service to select a photo, enter an uploader, complete a save, and confirm that the success message remained visible while the photo preview and uploader cleared, all file controls re-enabled, and Save returned enabled for the next record; the browser console had no errors. The inline module passed JavaScript syntax checking, root static generation passed, all 35 application tests passed, and ESLint, TypeScript, and the Next.js production build passed. Production deployment `dpl_8sgcc8AvF7MxwXhfeCtCsvzxPtXa` reached `READY` with no alias error on `nwf-qa-forms.vercel.app`. Live inspection confirmed the exact Receiving Documents route rendered, the deployed reset code was present, the Save control was enabled, and the browser console had no errors. Vercel reported no error or fatal runtime logs for the deployment; no production record was created during verification.
+
 ## 2026-12-03 — Disconnected the former frontend URL
 
 **Single public address:** Disconnected `qa-forms-khaki.vercel.app` from the current v2 Vercel project at the owner's request. `https://nwf-qa-forms.vercel.app` is now the only supported production frontend address.

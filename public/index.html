@@ -740,7 +740,7 @@ function wireReceivingDocumentsSubmit(form) {
   const status = form.querySelector('[data-save-status]');
   const documents = form.querySelector('[data-docs][data-name="documents"]');
   const uploader = form.elements.namedItem('uploader');
-  const idempotencyKey = crypto.randomUUID();
+  let idempotencyKey = crypto.randomUUID();
   let pending;
 
   form.addEventListener('submit', async event => {
@@ -820,7 +820,15 @@ function wireReceivingDocumentsSubmit(form) {
       });
       status.textContent = `Saved successfully. Record ${saved.recordId.slice(0, 8)} is now in the admin dashboard.`;
       status.className = 'sub save-state success';
-      button.textContent = 'Saved';
+      documents.docs = [];
+      drawDocs(documents);
+      form.reset();
+      pending = undefined;
+      idempotencyKey = crypto.randomUUID();
+      form.querySelectorAll('input[type="file"]').forEach(input => input.disabled = false);
+      uploader.readOnly = false;
+      button.disabled = false;
+      button.textContent = 'Save';
     } catch (error) {
       status.textContent = `${error.message} Tap Retry to continue with the same photos.`;
       status.className = 'sub save-state error';
