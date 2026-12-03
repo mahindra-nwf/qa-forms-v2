@@ -2,6 +2,14 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-03 — Removed redundant admin summary counters
+
+**Simpler headers:** Removed the large Records summary card from the admin landing page and recorded-form list header. The smaller counters on region and log-type cards remain the single at-a-glance indicator, so record location stays visible without repeating the same total above the folders.
+
+**Files:** `app/src/app/admin/[[...path]]/page.tsx`, `app/src/app/globals.css`, and `docs/CHANGELOG.md`. No record data, attachment, backend service, or security setting changed.
+
+**Verification:** All 35 application tests passed. ESLint, TypeScript, and the Next.js production build passed. Admin deployment `dpl_3qJSUDuSsc84HQsFUtrfZyYgubqV` reached `READY` with no alias error. Live inspection confirmed the large summary card is absent from both the admin landing page and the Receiving Documents record-list page, while the region and log-type count badges remain visible.
+
 ## 2026-12-03 — Record counters on admin folders
 
 **At-a-glance navigation:** Added a dedicated numeric record badge to every region and log-type card in the admin browser. Nonzero badges use the dashboard accent so the path containing records stands out immediately; zero badges remain muted. Each badge exposes a singular or plural record label to assistive technology, and the compact fixed-size treatment remains stable on narrow screens. Replaced the stale “Protected” header label with “Public testing” so the UI matches the intentionally unprotected MVP deployment.

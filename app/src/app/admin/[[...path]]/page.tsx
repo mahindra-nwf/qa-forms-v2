@@ -98,11 +98,6 @@ export default async function AdminRecordsPage({ params }: PageProps) {
   const region = hierarchy.find((item) => item.code === regionCode);
   const form = region?.forms.find((item) => item.key === formKey);
   const record = form?.records.find((item) => item.id === recordId);
-  const recordCount = hierarchy.reduce(
-    (total, item) => total + item.forms.reduce((sum, current) => sum + current.records.length, 0),
-    0,
-  );
-
   return (
     <>
       <a className="skip-link" href="#admin-content">Skip to recorded forms</a>
@@ -125,7 +120,6 @@ export default async function AdminRecordsPage({ params }: PageProps) {
           <>
             <div className="pagehead">
               <div><h1>Recorded forms</h1><p>Open a region to browse completed and submitted log records.</p></div>
-              <div className="total"><strong>{recordCount}</strong><span>records</span></div>
             </div>
             <div className="folder-grid">
               {hierarchy.map((item) => {
@@ -162,7 +156,6 @@ export default async function AdminRecordsPage({ params }: PageProps) {
           <>
             <div className="pagehead">
               <div><h1>{form.name}</h1><p>{form.code} · newest records first</p></div>
-              <div className="total"><strong>{form.records.length}</strong><span>records</span></div>
             </div>
             <div className="record-list">
               {form.records.map((item) => (
