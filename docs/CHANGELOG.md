@@ -2,6 +2,14 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-03 — Record counters on admin folders
+
+**At-a-glance navigation:** Added a dedicated numeric record badge to every region and log-type card in the admin browser. Nonzero badges use the dashboard accent so the path containing records stands out immediately; zero badges remain muted. Each badge exposes a singular or plural record label to assistive technology, and the compact fixed-size treatment remains stable on narrow screens. Replaced the stale “Protected” header label with “Public testing” so the UI matches the intentionally unprotected MVP deployment.
+
+**Files:** `app/src/app/admin/[[...path]]/page.tsx`, `app/src/app/globals.css`, `CLAUDE.md`, `docs/FEATURE_MAP.md`, and `docs/CHANGELOG.md`. No record data, attachment, backend service, or security setting changed.
+
+**Verification:** All 35 application tests passed. ESLint, TypeScript, and the Next.js production build passed. Admin deployment `dpl_DVqVwMPHgP7gumfGbipEgne2x8qi` reached `READY` with no alias error. Live desktop inspection showed `1` on Receiving and Shipping and `1` on Receiving Documents, with muted zero badges elsewhere and the corrected Public testing header. Portrait inspection at 375 px and landscape inspection at 667 × 375 px showed readable cards without horizontal overflow; measured badges remained 36 × 32 px and assistive labels announced “1 record” versus “0 records.”
+
 ## 2026-12-02 — Public MVP admin and real-record timestamp fix
 
 **Real saved records:** Updated the admin payload parser to accept the timezone-offset timestamps returned by Supabase/PostgREST, including microseconds and `+00:00`. The previous UTC-only parser rejected a valid Receiving Documents record and caused the dashboard to show “Recorded forms are unavailable” even though its database row, attachment metadata, and private Storage object were present. Added a regression test using the exact timestamp shape.

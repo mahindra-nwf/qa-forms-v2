@@ -109,7 +109,7 @@ export default async function AdminRecordsPage({ params }: PageProps) {
       <header className="topbar">
         <div>
           <Link href="/admin" className="brand">QA Forms Admin</Link>
-          <span className="protected">Protected</span>
+          <span className="access-state">Public testing</span>
         </div>
         <div className="sync">Updated {formatDate(data.generatedAt)}</div>
       </header>
@@ -133,7 +133,8 @@ export default async function AdminRecordsPage({ params }: PageProps) {
                 return (
                   <Link className="folder-card" href={`/admin/${item.code}`} key={item.id}>
                     <span className="folder-icon"><FolderIcon /></span>
-                    <span><strong>{item.name}</strong><small>{item.forms.length} log types · {count} records</small></span>
+                    <span className="folder-copy"><strong>{item.name}</strong><small>{item.forms.length} log types</small></span>
+                    <span className={`record-count${count ? " has-records" : ""}`} aria-label={`${count} ${count === 1 ? "record" : "records"}`}>{count}</span>
                   </Link>
                 );
               })}
@@ -148,7 +149,8 @@ export default async function AdminRecordsPage({ params }: PageProps) {
               {region.forms.map((item) => (
                 <Link className="folder-card" href={`/admin/${region.code}/${item.key}`} key={item.id}>
                   <span className="folder-icon record"><RecordIcon /></span>
-                  <span><strong>{item.name}</strong><small>{item.code} · {item.records.length} records</small></span>
+                  <span className="folder-copy"><strong>{item.name}</strong><small>{item.code}</small></span>
+                  <span className={`record-count${item.records.length ? " has-records" : ""}`} aria-label={`${item.records.length} ${item.records.length === 1 ? "record" : "records"}`}>{item.records.length}</span>
                 </Link>
               ))}
               {!region.forms.length && <div className="notice"><h2>No versioned log types yet</h2><p>This region will appear here as its forms are added to the backend.</p></div>}
