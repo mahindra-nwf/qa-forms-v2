@@ -2,6 +2,16 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-03 — 24/7 laptop OCR worker implementation plan
+
+**Owner direction:** Prepared a self-contained handoff for another GPT to build a 24/7 Windows laptop service that extracts text locally from Receiving Documents images, stores immutable derived results in Supabase, displays them in the admin dashboard, and exposes them through a read-only MCP text tool.
+
+**Plan boundary:** The first slice is limited to Receiving Documents and does not change original images, official answers, approval state, signatures, or record history. The laptop must use a narrow server-mediated worker credential rather than a Supabase administrator key and accepts no inbound connection. The plan deliberately uses a small relational job ledger before introducing another queue product, requires measured OCR benchmarking before model selection, and keeps human correction deferred until authenticated attribution exists.
+
+**Files:** Added `docs/OCR_WORKER_IMPLEMENTATION_PLAN.md`; updated `CLAUDE.md`, `docs/BUILD_PLAN.md`, `docs/FEATURE_MAP.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, and `docs/CHANGELOG.md`. No application code, dependency, database schema, Supabase function, Storage object, Vercel deployment, worker credential, or production record changed.
+
+**Verification:** Read the current project memory, build plan, feature map, architecture, decisions, existing attachment/record migrations, Receiving Documents commit path, admin bridge, and MCP record/image implementation. Reviewed the current Supabase changelog and official Queues/Edge Function authentication guidance plus official PaddleOCR Windows/model guidance. Confirmed the new Markdown file exists and all internal project-file references are valid. No code or database tests were run because this change is documentation only.
+
 ## 2026-12-03 — Direct MCP access to recorded forms and images
 
 **Agent-readable admin data:** Added a stateless, read-only MCP endpoint at `/api/mcp` to the admin application. `list_recorded_forms` returns saved-record summaries and attachment IDs, `get_recorded_form` returns the exact saved answers, form version, and history, and `read_record_image` returns one private attachment directly as MCP image content. Images larger than 3,000,000 bytes use a fresh short-lived private resource link so the MCP response stays below Vercel's 4.5 MB body limit. List and detail results never expose signed URLs or Storage paths.

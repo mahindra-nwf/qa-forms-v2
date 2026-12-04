@@ -45,6 +45,8 @@ The builder must not guess these. Each one has a recommended default. If a decis
 
 Not in version 1: AI features, OCR import, IoT or Bluetooth sensors, ERP, inventory, recall execution, billing, a marketing site, a native app, cross-facility analytics, complex notifications, platform admin tooling and invitation emails.
 
+**Owner-directed add-on (2026-12-03):** OCR is now planned as a separate Receiving Documents pilot without changing the current core phase order. Its scope, boundaries, phase gates, and handoff are in `docs/OCR_WORKER_IMPLEMENTATION_PLAN.md`. This add-on does not imply approval for other AI features or OCR on the remaining forms.
+
 ## 3. Stack
 
 Next.js (App Router), strict TypeScript, React, Tailwind, shadcn/ui, Lucide, React Hook Form, Zod. Supabase (Postgres, Auth, private Storage, RLS) through `@supabase/ssr`; no deprecated auth helpers. Vercel hosting. Dexie for IndexedDB (only if Phase 7 is built). Vitest for unit tests, Playwright for end-to-end tests, and pgTAP or SQL tests for RLS. Sentry for errors. Server-side PDF generation with a maintained library; the builder chooses and justifies it.
