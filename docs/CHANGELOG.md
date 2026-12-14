@@ -2,6 +2,14 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-14 — Language button under the log title
+
+**Owner direction:** Put the language button below the log title, give it more space, label it "Cambiar a español", make the text bigger, and colour it to fit the theme.
+
+**Change:** `public/index.html`: log pages render a language button under the title (the header one is hidden there via `body:has(.sheethead)`); list pages keep the header button. Labels are "Cambiar a español" / "Switch to English"; clicks are handled by one delegated listener for every `[data-lang]`. The button is 20 px text on log pages (18 px in the header) with the theme accent-soft background and accent text. Receiving Documents tile height was rebalanced (`max(150px, 100dvh − 724px − safe-area top)`) so the page still fits one screen. Files: `public/index.html`, `docs/CHANGELOG.md`.
+
+**Verification:** Local Receiving Documents page: button 18 px below the title, toggles English ↔ Spanish both ways, header copy hidden on log pages and shown on region pages; page height equalled the viewport at 1180 × 820 and 820 × 1180; no console errors.
+
 ## 2026-12-14 — Receiving Documents fills the iPad screen
 
 **Owner direction:** Use the empty space below the Receiving Documents form.
