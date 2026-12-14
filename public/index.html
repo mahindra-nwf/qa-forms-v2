@@ -219,7 +219,6 @@ const ES = {
   'Submit': 'Enviar',
   'Uploader name': 'Nombre de quien sube',
   'Enter your name before submitting': 'Escriba su nombre antes de enviar',
-  'Photos are stored privately when you save.': 'Las fotos se guardan de forma privada al guardar.',
   "Preview: entries aren't saved yet.": 'Vista previa: los datos aún no se guardan.',
   'Save': 'Guardar',
   'Saving…': 'Guardando…',
@@ -803,7 +802,7 @@ async function renderSheet(url, backHref, backLabel, formIdentity = null) {
         ${sectionBody(sec)}
       </section>`).join('')}
       ${s.noPaper ? "" : photoSection()}
-      <div class="bar"><span class="sub save-state" data-save-status role="status" aria-live="polite" tabindex="-1">${canSave ? 'Photos are stored privately when you save.' : "Preview: entries aren't saved yet."}</span><button type="submit" class="primary" data-save ${canSave ? '' : 'disabled'}>Save</button></div>
+      <div class="bar"><span class="sub save-state" data-save-status role="status" aria-live="polite" tabindex="-1">${canSave ? '' : "Preview: entries aren't saved yet."}</span><button type="submit" class="primary" data-save ${canSave ? '' : 'disabled'}>Save</button></div>
       ${s.footer ? `<footer class="docfoot">${s.footer.map(l => `<div>${esc(l)}</div>`).join('')}</footer>` : ''}
     </form>`;
   const form = app.querySelector('form.sheet');

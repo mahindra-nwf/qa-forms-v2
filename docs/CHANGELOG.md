@@ -2,6 +2,14 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-14 — Receiving Documents: remove the "stored privately" note
+
+**Owner direction:** Remove the "Photos are stored privately when you save." line under the Receiving Documents form.
+
+**Change:** The save-status area in `public/index.html` now starts empty on savable forms; it still shows validation, progress, success, and error messages. The matching Spanish dictionary entry was removed. Files: `public/index.html`, `docs/CHANGELOG.md`.
+
+**Verification:** Local Receiving Documents page rendered with only the Save button in the bar and no console errors.
+
 ## 2026-12-14 — English / Español toggle; simpler Receiving Documents header
 
 **Owner direction:** Add a button so workers can switch the form screens between English and Spanish; remove the Full screen button (it did not work reliably); remove the description box and the "Photos · Each delivery" line from Receiving Documents.
