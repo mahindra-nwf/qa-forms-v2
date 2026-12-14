@@ -11,9 +11,11 @@
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  header { background: var(--card); border-bottom: 1px solid var(--line); padding: 12px 20px; display: flex; align-items: baseline; gap: 10px; }
+  header { background: var(--card); border-bottom: 1px solid var(--line); padding: 12px 20px; display: flex; align-items: center; gap: 10px; }
   header a { color: inherit; text-decoration: none; font-weight: 700; font-size: 18px; }
   header small { color: var(--muted); letter-spacing: .08em; text-transform: uppercase; font-size: 11px; }
+  header .lang { margin-left: auto; }
+  header { flex-wrap: wrap; row-gap: 6px; }
   main { padding: 16px 20px 40px; }
   h1 { font-size: 24px; margin: 4px 0 16px; }
   h2 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 20px 0 8px; }
@@ -177,7 +179,7 @@
 </style>
 </head>
 <body>
-<header><a href="#">Plant QA Forms</a><small>Regions</small></header>
+<header><a href="#">Plant QA Forms</a><small>Regions</small><button type="button" class="lang" data-lang>Español</button></header>
 <main id="app"></main>
 
 <dialog id="picker">
@@ -195,6 +197,98 @@ const sheetIcon = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" s
 // next to the page, and adding or removing log sheets is turned off.
 const STATIC = false;
 if (STATIC) document.querySelector('header small').textContent = 'Live · connected';
+
+// English / Español toggle. The page is built in English; when Spanish is on, every text node and
+// placeholder/title/aria-label/alt found in ES (or matching ES_PATTERNS) is swapped in place, and new
+// content is caught by a MutationObserver. Swapping in place keeps typed entries and photos when
+// someone switches mid-form. Saved data stays English: <option>s keep their English value.
+// Text with no translation yet stays in English. Choice is remembered per device.
+const ES = {
+  'Plant QA Forms': 'Formularios de QA de la planta',
+  'Regions': 'Regiones',
+  'Live · connected': 'En vivo · conectado',
+  'Receiving and Shipping': 'Recepción y Envío',
+  'Receiving Documents': 'Documentos de recepción',
+  'Photos': 'Fotos',
+  'Each delivery': 'Cada entrega',
+  'Photos of the paperwork that comes with a delivery (BOL, invoice, packing slip, COA).': 'Fotos de los documentos que llegan con la entrega (BOL, factura, lista de empaque, COA).',
+  'Document pages': 'Páginas del documento',
+  'Upload from device': 'Subir desde el dispositivo',
+  'Open camera': 'Abrir cámara',
+  'At least one photo is required.': 'Se requiere al menos una foto.',
+  'Submit': 'Enviar',
+  'Uploader name': 'Nombre de quien sube',
+  'Enter your name before submitting': 'Escriba su nombre antes de enviar',
+  'Photos are stored privately when you save.': 'Las fotos se guardan de forma privada al guardar.',
+  "Preview: entries aren't saved yet.": 'Vista previa: los datos aún no se guardan.',
+  'Save': 'Guardar',
+  'Saving…': 'Guardando…',
+  'Retry': 'Reintentar',
+  'Remove': 'Quitar',
+  'Close': 'Cerrar',
+  'Document type': 'Tipo de documento',
+  'Invoice': 'Factura',
+  'Packing slip': 'Lista de empaque',
+  'Other': 'Otro',
+  'Enter the uploader’s full name before saving.': 'Escriba el nombre completo de quien sube antes de guardar.',
+  'Use JPEG, PNG, HEIC, or HEIF photos no larger than 6 MB each.': 'Use fotos JPEG, PNG, HEIC o HEIF de no más de 6 MB cada una.',
+  'Preparing private photo upload…': 'Preparando la subida privada de fotos…',
+  'Verifying photos and saving the record…': 'Verificando las fotos y guardando el registro…',
+};
+const ES_PATTERNS = [
+  [/^Add between 1 and (\d+) document photos\.$/, 'Agregue entre 1 y $1 fotos de documentos.'],
+  [/^Uploading photo (\d+) of (\d+)…$/, 'Subiendo foto $1 de $2…'],
+  [/^Saved successfully\. Record (\S+) is now in the admin dashboard\.$/, 'Guardado correctamente. El registro $1 ya está en el panel de administración.'],
+  [/^Photo (\d+) could not be uploaded\. Tap Retry to continue with the same photos\.$/, 'No se pudo subir la foto $1. Toque Reintentar para continuar con las mismas fotos.'],
+  [/^(.+) Tap Retry to continue with the same photos\.$/, '$1 Toque Reintentar para continuar con las mismas fotos.'],
+  [/^Document photo (\d+)$/, 'Foto del documento $1'],
+];
+let lang = localStorage.getItem('lang') === 'es' ? 'es' : 'en';
+const toSpanish = s => {
+  const m = /^(\s*(?:← )?)(.*?)(\s*\*?\s*)$/s.exec(s);   // keep a leading "← " and a trailing " *"
+  let out = m[2] && ES[m[2]];
+  for (const [re, to] of ES_PATTERNS) if (!out && re.test(m[2])) out = m[2].replace(re, to);
+  return out ? m[1] + out + m[3] : s;
+};
+// n.__set remembers what we last wrote; if the app has since changed the text, that is the new English.
+const swap = (cur, set, en, put) => {
+  const base = cur === set ? en : cur;
+  const want = lang === 'es' ? toSpanish(base) : base;
+  if (want !== cur) put(want);
+  return [base, want];
+};
+function localize(root) {
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  for (let n = root; n; n = walk.nextNode()) {
+    if (n.nodeType === Node.TEXT_NODE) {
+      const p = n.parentElement;
+      if (!p || p.closest('script, style, textarea, [data-lang]')) continue;
+      if (p.tagName === 'OPTION' && !p.hasAttribute('value')) p.setAttribute('value', n.__en ?? n.nodeValue);
+      [n.__en, n.__set] = swap(n.nodeValue, n.__set, n.__en, v => n.nodeValue = v);
+    } else for (const a of ['placeholder', 'title', 'aria-label', 'alt']) {
+      if (!n.hasAttribute(a) || n.matches('[data-lang]')) continue;
+      const k = (n.__i18n ||= {});
+      [k[a + 'En'], k[a]] = swap(n.getAttribute(a), k[a], k[a + 'En'], v => n.setAttribute(a, v));
+    }
+  }
+}
+const langButton = document.querySelector('[data-lang]');
+const setLang = next => {
+  lang = next;
+  localStorage.setItem('lang', lang);
+  document.documentElement.lang = lang;
+  langButton.textContent = lang === 'es' ? 'English' : 'Español';
+  langButton.setAttribute('aria-label', lang === 'es' ? 'Switch to English' : 'Cambiar a español');
+  localize(document.body);
+};
+langButton.addEventListener('click', () => setLang(lang === 'es' ? 'en' : 'es'));
+const langObserver = new MutationObserver(records => {
+  if (lang !== 'es') return;
+  for (const r of records) localize(r.target);
+  langObserver.takeRecords();   // drop the records our own swaps just made
+});
+langObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
+setLang(lang);
 const SUBMIT_URL = location.hostname === 'localhost' || location.hostname === '127.0.0.1'
   ? 'http://127.0.0.1:56421/functions/v1/receiving-documents-submit'
   : 'https://fhmcntcvvcwxmikipjgu.supabase.co/functions/v1/receiving-documents-submit';
@@ -699,7 +793,7 @@ async function renderSheet(url, backHref, backLabel, formIdentity = null) {
     <a class="crumb" href="${backHref}">← ${esc(backLabel)}</a>
     <div class="sheethead">
       <h1>${esc(s.name)}</h1>
-      <div class="meta"><span class="logcode">${esc(s.code)}</span>${esc(s.frequency || '')}</div>
+      ${s.hideMeta ? '' : `<div class="meta"><span class="logcode">${esc(s.code)}</span>${esc(s.frequency || '')}</div>`}
       ${s.description ? `<p class="desc">${esc(s.description)}</p>` : ''}
     </div>
     ${s.placeholder ? `<div class="empty" style="text-align:left">This log isn't built yet. Send the paper or Excel version of ${esc(s.code)} and it will be added here.</div>` : ''}

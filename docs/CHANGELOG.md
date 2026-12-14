@@ -2,6 +2,16 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-14 — English / Español toggle; simpler Receiving Documents header
+
+**Owner direction:** Add a button so workers can switch the form screens between English and Spanish; remove the Full screen button (it did not work reliably); remove the description box and the "Photos · Each delivery" line from Receiving Documents.
+
+**Change:** `public/index.html` gains an Español/English header button. The page is still built in English; when Spanish is selected, text nodes and placeholder/title/aria-label/alt attributes found in an inline `ES` dictionary (plus `ES_PATTERNS` for messages with numbers) are swapped in place, and a MutationObserver translates content added later. Swapping in place keeps typed entries and selected photos when the language changes mid-form. Saved answers stay English (`<option>`s keep their English value). The choice is stored per device in `localStorage.lang`. Only the header and Receiving Documents (including its save messages) are translated so far; other logs show English until their wording is added. The uncommitted Full screen button was removed. Receiving Documents drops its `description`; a new optional `hideMeta` flag (added to `app/src/lib/forms/schema.ts`) hides the code/frequency line on that log only.
+
+**Files:** `public/index.html`, `regions/RECEIVING-SHIPPING/logs/receiving-documents.json`, `app/src/lib/forms/schema.ts`, `docs/CHANGELOG.md`. No database, Supabase function, or Storage change. The hosted catalog version of Receiving Documents was not republished; the removed description and `hideMeta` are display-only and the save path does not read them.
+
+**Verification:** Local server at iPad width (768 × 1024): Spanish rendered for the whole Receiving Documents page; a typed uploader name survived switching languages both ways; the empty-photo save warning appeared in Spanish; the language persisted across reload; no console errors. Forms tests: 4 files, 20 tests passed. No production record was created.
+
 ## 2026-12-03 — 24/7 laptop OCR worker implementation plan
 
 **Owner direction:** Prepared a self-contained handoff for another GPT to build a 24/7 Windows laptop service that extracts text locally from Receiving Documents images, stores immutable derived results in Supabase, displays them in the admin dashboard, and exposes them through a read-only MCP text tool.

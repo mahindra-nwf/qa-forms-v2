@@ -321,6 +321,7 @@ export const formDefinitionSchema = z
       .strict()
       .optional(),
     noPaper: z.boolean().optional(),
+    hideMeta: z.boolean().optional(),
     order: z.number().finite().optional(),
   })
   .strict();

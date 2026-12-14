@@ -4,7 +4,6 @@
   "scope": "line",
   "category": "Receiving",
   "frequency": "Each delivery",
-  "description": "Photos of the paperwork that comes with a delivery (BOL, invoice, packing slip, COA).",
   "sections": [
     {
       "title": "Document pages",
@@ -30,5 +29,6 @@
     }
   ],
   "noPaper": true,
+  "hideMeta": true,
   "order": 1.5
 }
