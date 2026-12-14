@@ -2,6 +2,14 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-14 — Larger, centered Save button on every log
+
+**Owner direction:** Make the Save button centered and bigger.
+
+**Change:** CSS in `public/index.html` stacks the form save bar: any save message is centered above a wide (min 280 px, 20 px text) centered Save button; an empty message line takes no space. Applies to every log; Save stays disabled where saving is not connected. Files: `public/index.html`, `docs/CHANGELOG.md`.
+
+**Verification:** Local Receiving Documents page showed the centered, larger Save button with no gap above it.
+
 ## 2026-12-14 — Receiving Documents: remove the "stored privately" note
 
 **Owner direction:** Remove the "Photos are stored privately when you save." line under the Receiving Documents form.

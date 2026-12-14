@@ -37,6 +37,9 @@
   button.link { border: 0; background: none; color: var(--danger); padding: 6px 8px; }
   .empty { background: var(--card); border: 1px dashed var(--line); border-radius: 10px; padding: 20px; color: var(--muted); text-align: center; }
   .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  form.sheet > .bar { flex-direction: column; justify-content: center; text-align: center; margin-top: 8px; }
+  form.sheet > .bar [data-save] { min-width: 280px; padding: 16px 48px; font-size: 20px; border-radius: 12px; }
+  form.sheet > .bar .save-state:empty { display: none; }
   .toggle { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--card); }
   .toggle button { border: 0; border-radius: 0; padding: 6px 12px; color: var(--muted); }
   .toggle button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
