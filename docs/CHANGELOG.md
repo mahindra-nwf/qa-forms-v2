@@ -2,6 +2,14 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-14 — Open camera first and big; Upload from device as a slim bar
+
+**Owner request:** Workers pick Open camera about 97% of the time, so make it the dominant button (owner sketch: big camera tile on top, small upload below), then make the upload bar thinner and sleeker.
+
+**Change:** Receiving Documents tiles reordered (camera first). Portrait: camera tile fills the free height, upload is a 52 px solid light-blue bar below. Landscape: camera 4/5 width, upload 1/5. Files: `public/index.html`, `docs/CHANGELOG.md`.
+
+**Verification:** Local at 820 × 1180 (camera 444 px, upload 52 px) and 1180 × 820: page height equals the viewport, no scrolling.
+
 ## 2026-12-14 — Center wrapped text in the upload tiles
 
 **Owner report:** On the iPad, "Subir desde el dispositivo" wrapped onto two left-aligned lines.

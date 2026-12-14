@@ -147,11 +147,20 @@
   .doc-add { display: flex; gap: 8px; flex-wrap: wrap; }
   .doc-add .photo-btn { padding: 6px 12px; min-height: 36px; color: var(--accent); }
   /* big upload boxes (Receiving Documents): two dashed tiles side by side */
-  .doc-add.big { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; order: -1; }
+  /* camera is used ~97% of the time: big tile on top, upload as a smaller strip below */
+  .doc-add.big { display: grid; grid-template-columns: 1fr; gap: 12px; order: -1; }
   .doc-add.big .photo-btn { justify-content: center; text-align: center; padding: 16px 24px; min-height: 140px; border: 2px dashed var(--accent); background: transparent; font-weight: 600; font-size: 18px; }
   /* photo-upload pages (Receiving Documents): fill the iPad screen with big tap targets */
   form.sheet:has(.doc-add.big) h2 { font-size: 16px; }
-  form.sheet:has(.doc-add.big) .doc-add.big .photo-btn { min-height: max(150px, calc(100dvh - 724px - env(safe-area-inset-top))); font-size: 30px; border-width: 3px; border-radius: 16px; }
+  form.sheet:has(.doc-add.big) .doc-add.big .photo-btn { font-size: 22px; min-height: 76px; border-width: 3px; border-radius: 16px; }
+  form.sheet:has(.doc-add.big) .doc-add.big .camera { min-height: max(150px, calc(100dvh - 736px - env(safe-area-inset-top))); font-size: 40px; }
+  form.sheet:has(.doc-add.big) .doc-add.big .upload { min-height: 52px; padding: 8px 20px; font-size: 18px; font-weight: 500; border: 1.5px solid #9fcad6; border-radius: 12px; background: var(--accent-soft); }
+  form.sheet:has(.doc-add.big) .doc-add.big .upload:active { background: #cfe6ed; }
+  /* iPad held sideways: no room to stack, so camera wide on the left, upload narrow on the right */
+  @media (orientation: landscape) {
+    form.sheet:has(.doc-add.big) .doc-add.big { grid-template-columns: 4fr 1fr; }
+    form.sheet:has(.doc-add.big) .doc-add.big .camera { min-height: max(150px, calc(100dvh - 724px - env(safe-area-inset-top))); }
+  }
   form.sheet:has(.doc-add.big) .hint { font-size: 17px; }
   form.sheet:has(.doc-add.big) .field { font-size: 20px; gap: 8px; }
   form.sheet:has(.doc-add.big) input[type=text] { font-size: 22px; padding: 16px 18px; border-radius: 10px; }
@@ -575,8 +584,8 @@ function input(f, name, preset) {
   // Several document photos for one row (BOL, invoice…); each photo gets a type (big upload boxes: images only, no type). Files live on the element (el.docs).
   if (f.type === 'photos') return `<div class="docs" data-docs data-name="${esc(name)}" data-types="${f.big ? '' : esc((f.docTypes || ['BOL', 'Invoice', 'Packing slip', 'COA', 'Other']).join('|'))}" data-max-files="${f.maxFiles || ''}" data-max-bytes="${f.maxBytes || ''}" data-allowed-types="${esc((f.allowedMimeTypes || []).join('|'))}">
     <div class="doc-list"></div>
-    ${f.big ? `<div class="doc-add big"><label class="photo-btn">Upload from device<input type="file" accept="image/*" multiple hidden data-docadd></label>
-    <label class="photo-btn">Open camera<input type="file" accept="image/*" capture="environment" hidden data-docadd></label></div></div>` : `<div class="doc-add"><label class="photo-btn">Take photo<input type="file" accept="image/*" capture="environment" hidden data-docadd></label>
+    ${f.big ? `<div class="doc-add big"><label class="photo-btn camera">Open camera<input type="file" accept="image/*" capture="environment" hidden data-docadd></label>
+    <label class="photo-btn upload">Upload from device<input type="file" accept="image/*" multiple hidden data-docadd></label></div></div>` : `<div class="doc-add"><label class="photo-btn">Take photo<input type="file" accept="image/*" capture="environment" hidden data-docadd></label>
     <label class="photo-btn">Choose photo<input type="file" accept="image/*" multiple hidden data-docadd></label></div></div>`}`;
   // One photo taken with the iPad camera (e.g. the label at each label check); taking another replaces it.
   if (f.type === 'photo') return `<span class="photo-cell"><label class="photo-btn"><span>Take photo</span><input type="file" accept="image/*" capture="environment" hidden data-photocell ${n}></label>
