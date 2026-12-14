@@ -2,6 +2,14 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-14 — Center wrapped text in the upload tiles
+
+**Owner report:** On the iPad, "Subir desde el dispositivo" wrapped onto two left-aligned lines.
+
+**Change:** `.doc-add.big .photo-btn` in `public/index.html` gets `text-align: center` and inner padding. Files: `public/index.html`, `docs/CHANGELOG.md`.
+
+**Verification:** Local Receiving Documents in Spanish at 820 × 1180: both tile labels centered; page still fits one screen.
+
 ## 2026-12-14 — Language button under the log title
 
 **Owner direction:** Put the language button below the log title, give it more space, label it "Cambiar a español", make the text bigger, and colour it to fit the theme.
