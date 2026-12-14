@@ -2,6 +2,14 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-14 — Receiving Documents fills the iPad screen
+
+**Owner direction:** Use the empty space below the Receiving Documents form.
+
+**Change:** CSS in `public/index.html`, scoped with `form.sheet:has(.doc-add.big)` so only photo-upload pages change: the Upload from device / Open camera tiles grow to `max(180px, 100dvh − 640px − safe-area top)` with 30 px text; section titles, hint, uploader label and input, Save button, and document thumbnails are larger. Other logs are unchanged. Files: `public/index.html`, `docs/CHANGELOG.md`.
+
+**Verification:** Local page at 1180 × 820 (tiles 180 px) and 820 × 1180 (tiles 540 px): page height equalled the viewport with no scrolling before photos are added.
+
 ## 2026-12-14 — iPad home-screen app opens full screen
 
 **Owner direction:** The owner added the web app to the iPad home screen and wants it to open without the address bar, as a step toward running it under Guided Access.

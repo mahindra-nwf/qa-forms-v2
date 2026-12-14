@@ -144,6 +144,14 @@
   /* big upload boxes (Receiving Documents): two dashed tiles side by side */
   .doc-add.big { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; order: -1; }
   .doc-add.big .photo-btn { justify-content: center; min-height: 140px; border: 2px dashed var(--accent); background: transparent; font-weight: 600; font-size: 18px; }
+  /* photo-upload pages (Receiving Documents): fill the iPad screen with big tap targets */
+  form.sheet:has(.doc-add.big) h2 { font-size: 16px; }
+  form.sheet:has(.doc-add.big) .doc-add.big .photo-btn { min-height: max(180px, calc(100dvh - 640px - env(safe-area-inset-top))); font-size: 30px; border-width: 3px; border-radius: 16px; }
+  form.sheet:has(.doc-add.big) .hint { font-size: 17px; }
+  form.sheet:has(.doc-add.big) .field { font-size: 20px; gap: 8px; }
+  form.sheet:has(.doc-add.big) input[type=text] { font-size: 22px; padding: 16px 18px; border-radius: 10px; }
+  form.sheet:has(.doc-add.big) > .bar [data-save] { min-width: 420px; padding: 24px 56px; font-size: 26px; border-radius: 16px; }
+  form.sheet:has(.doc-add.big) .doc img { width: 160px; height: 200px; }
   .photo-cell { display: flex; align-items: center; gap: 6px; }
   .photo-cell .photo-btn { padding: 6px 12px; min-height: 36px; color: var(--accent); white-space: nowrap; }
   .photo-cell img { height: 36px; width: 48px; object-fit: cover; border-radius: 4px; border: 1px solid var(--line); }
