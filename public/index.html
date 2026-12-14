@@ -21,10 +21,12 @@
   header small { color: var(--muted); letter-spacing: .08em; text-transform: uppercase; font-size: 11px; }
   header .lang { margin-left: auto; }
   body:has(.sheethead) header .lang { display: none; }
-  .sheethead .lang { margin: 14px 0 12px; font-size: 20px; padding: 10px 20px; border-radius: 10px; }
-  header .lang { font-size: 18px; }
-  .lang { background: var(--accent-soft); color: var(--accent); border-color: #9fcad6; font-weight: 600; }
-  .lang:active { background: #cfe6ed; }
+  /* language switch: English | Español, the active side filled */
+  .lang { display: inline-flex; gap: 0; padding: 4px; border-radius: 999px; background: var(--accent-soft); border: 1px solid #9fcad6; color: var(--accent); font-weight: 600; font-size: 16px; }
+  .lang span { padding: 6px 16px; border-radius: 999px; transition: background .15s, color .15s; }
+  .lang[data-cur=en] span:first-child, .lang[data-cur=es] span:last-child { background: var(--accent); color: #fff; }
+  .sheethead .lang { margin: 14px 0 12px; font-size: 20px; }
+  .sheethead .lang span { padding: 8px 22px; }
   header { flex-wrap: wrap; row-gap: 6px; }
   /* home-screen app draws under the clock/battery bar: keep the header below it */
   header { padding-top: max(12px, env(safe-area-inset-top)); padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
@@ -154,11 +156,14 @@
   form.sheet:has(.doc-add.big) h2 { font-size: 16px; }
   form.sheet:has(.doc-add.big) .doc-add.big .photo-btn { font-size: 22px; min-height: 76px; border-width: 3px; border-radius: 16px; }
   form.sheet:has(.doc-add.big) .doc-add.big .camera { min-height: max(150px, calc(100dvh - 736px - env(safe-area-inset-top))); font-size: 40px; }
+  form.sheet:has(.doc-add.big) .doc-add.big .camera { flex-direction: column; gap: 10px; font-size: 22px; }
+  .cam-icon { width: min(200px, 45%); max-height: 60%; height: auto; }
   form.sheet:has(.doc-add.big) .doc-add.big .upload { min-height: 52px; padding: 8px 20px; font-size: 18px; font-weight: 500; border: 1.5px solid #9fcad6; border-radius: 12px; background: var(--accent-soft); }
   form.sheet:has(.doc-add.big) .doc-add.big .upload:active { background: #cfe6ed; }
   /* iPad held sideways: no room to stack, so camera wide on the left, upload narrow on the right */
   @media (orientation: landscape) {
     form.sheet:has(.doc-add.big) .doc-add.big { grid-template-columns: 4fr 1fr; }
+    .cam-icon { width: 80px; }
     form.sheet:has(.doc-add.big) .doc-add.big .camera { min-height: max(150px, calc(100dvh - 724px - env(safe-area-inset-top))); }
   }
   form.sheet:has(.doc-add.big) .hint { font-size: 17px; }
@@ -211,7 +216,7 @@
 </style>
 </head>
 <body>
-<header><a href="#">Plant QA Forms</a><small>Regions</small><button type="button" class="lang" data-lang>Cambiar a español</button></header>
+<header><a href="#">Plant QA Forms</a><small>Regions</small><button type="button" class="lang" data-lang data-cur="en" role="switch" aria-label="English / Español"><span>English</span><span>Español</span></button></header>
 <main id="app"></main>
 
 <dialog id="picker">
@@ -308,13 +313,18 @@ const setLang = next => {
   localStorage.setItem('lang', lang);
   document.documentElement.lang = lang;
   document.querySelectorAll('[data-lang]').forEach(b => {
-    b.textContent = lang === 'es' ? 'Switch to English' : 'Cambiar a español';
-    b.setAttribute('aria-label', lang === 'es' ? 'Switch to English' : 'Cambiar a español');
+    b.dataset.cur = lang;
+    b.setAttribute('aria-checked', lang === 'es' ? 'true' : 'false');
   });
   localize(document.body);
 };
 // one button in the header, and one under the title on a log page (the header one is hidden there)
-document.addEventListener('click', e => { if (e.target.closest('[data-lang]')) setLang(lang === 'es' ? 'en' : 'es'); });
+// tapping a side picks that language; tapping the frame flips it
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-lang]'); if (!b) return;
+  const side = e.target.closest('[data-lang] span');
+  setLang(side ? (side === b.lastElementChild ? 'es' : 'en') : (lang === 'es' ? 'en' : 'es'));
+});
 const langObserver = new MutationObserver(records => {
   if (lang !== 'es') return;
   for (const r of records) localize(r.target);
@@ -584,7 +594,7 @@ function input(f, name, preset) {
   // Several document photos for one row (BOL, invoice…); each photo gets a type (big upload boxes: images only, no type). Files live on the element (el.docs).
   if (f.type === 'photos') return `<div class="docs" data-docs data-name="${esc(name)}" data-types="${f.big ? '' : esc((f.docTypes || ['BOL', 'Invoice', 'Packing slip', 'COA', 'Other']).join('|'))}" data-max-files="${f.maxFiles || ''}" data-max-bytes="${f.maxBytes || ''}" data-allowed-types="${esc((f.allowedMimeTypes || []).join('|'))}">
     <div class="doc-list"></div>
-    ${f.big ? `<div class="doc-add big"><label class="photo-btn camera">Open camera<input type="file" accept="image/*" capture="environment" hidden data-docadd></label>
+    ${f.big ? `<div class="doc-add big"><label class="photo-btn camera"><svg class="cam-icon" viewBox="0 0 64 52" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"><path d="M8 13h12l5-7h14l5 7h12a4 4 0 0 1 4 4v27a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V17a4 4 0 0 1 4-4z"/><rect x="9" y="8" width="7" height="5" rx="1" fill="currentColor" stroke="none"/><circle cx="32" cy="30" r="11"/><circle cx="32" cy="30" r="7" stroke-width="2.5"/><circle cx="12" cy="20" r="1.8" fill="currentColor" stroke="none"/><circle cx="52" cy="20" r="1.8" fill="currentColor" stroke="none"/></svg><span>Open camera</span><input type="file" accept="image/*" capture="environment" hidden data-docadd></label>
     <label class="photo-btn upload">Upload from device<input type="file" accept="image/*" multiple hidden data-docadd></label></div></div>` : `<div class="doc-add"><label class="photo-btn">Take photo<input type="file" accept="image/*" capture="environment" hidden data-docadd></label>
     <label class="photo-btn">Choose photo<input type="file" accept="image/*" multiple hidden data-docadd></label></div></div>`}`;
   // One photo taken with the iPad camera (e.g. the label at each label check); taking another replaces it.
@@ -826,7 +836,7 @@ async function renderSheet(url, backHref, backLabel, formIdentity = null) {
     <a class="crumb" href="${backHref}">← ${esc(backLabel)}</a>
     <div class="sheethead">
       <h1>${esc(s.name)}</h1>
-      <button type="button" class="lang" data-lang aria-label="${lang === 'es' ? 'Switch to English' : 'Cambiar a español'}">${lang === 'es' ? 'Switch to English' : 'Cambiar a español'}</button>
+      <button type="button" class="lang" data-lang data-cur="${lang}" role="switch" aria-checked="${lang === 'es'}" aria-label="English / Español"><span>English</span><span>Español</span></button>
       ${s.hideMeta ? '' : `<div class="meta"><span class="logcode">${esc(s.code)}</span>${esc(s.frequency || '')}</div>`}
       ${s.description ? `<p class="desc">${esc(s.description)}</p>` : ''}
     </div>

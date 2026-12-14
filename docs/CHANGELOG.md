@@ -2,6 +2,14 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-14 — Camera icon on Open camera; English | Español switch
+
+**Owner request:** Show a camera icon with small text under it on the Open camera tile, and turn the language button into a toggle switch between English and Spanish.
+
+**Change:** Inline SVG camera icon (theme colour) above a small "Open camera" label; 80 px icon in landscape so the page still fits. The language button is now a two-sided pill switch (English | Español, active side filled, role=switch); tapping a side selects it. Files: `public/index.html`, `docs/CHANGELOG.md`.
+
+**Verification:** Local Receiving Documents at 820 × 1180 and 1180 × 820: no scrolling. Switch tested both ways (h1 and active side change), no console errors.
+
 ## 2026-12-14 — Open camera first and big; Upload from device as a slim bar
 
 **Owner request:** Workers pick Open camera about 97% of the time, so make it the dominant button (owner sketch: big camera tile on top, small upload below), then make the upload bar thinner and sleeker.
