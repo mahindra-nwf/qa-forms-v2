@@ -2,6 +2,14 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-14 — iPad home-screen app opens full screen
+
+**Owner direction:** The owner added the web app to the iPad home screen and wants it to open without the address bar, as a step toward running it under Guided Access.
+
+**Change:** `public/index.html` head gains `apple-mobile-web-app-capable`, `mobile-web-app-capable`, a black-translucent status bar, the home-screen title "QA Forms", and a viewport with `viewport-fit=cover` and pinch-zoom disabled. The header pads by `env(safe-area-inset-*)` so it stays below the clock/battery bar. The icon must be removed and re-added on the iPad for iPadOS to apply the change. Files: `public/index.html`, `docs/CHANGELOG.md`.
+
+**Verification:** Local page loaded with the new tags and no console errors. Standalone mode can only be confirmed on the iPad after re-adding the icon; not yet observed.
+
 ## 2026-12-14 — Larger, centered Save button on every log
 
 **Owner direction:** Make the Save button centered and bigger.

@@ -2,7 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- iPad home-screen app: opens full screen with no address bar; no pinch-zoom on the floor -->
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="QA Forms">
 <title>Plant QA Forms</title>
 <style>
   :root {
@@ -16,6 +21,8 @@
   header small { color: var(--muted); letter-spacing: .08em; text-transform: uppercase; font-size: 11px; }
   header .lang { margin-left: auto; }
   header { flex-wrap: wrap; row-gap: 6px; }
+  /* home-screen app draws under the clock/battery bar: keep the header below it */
+  header { padding-top: max(12px, env(safe-area-inset-top)); padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
   main { padding: 16px 20px 40px; }
   h1 { font-size: 24px; margin: 4px 0 16px; }
   h2 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 20px 0 8px; }
