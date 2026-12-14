@@ -19,8 +19,6 @@
   header { background: var(--card); border-bottom: 1px solid var(--line); padding: 12px 20px; display: flex; align-items: center; gap: 10px; }
   header a { color: inherit; text-decoration: none; font-weight: 700; font-size: 18px; }
   header small { color: var(--muted); letter-spacing: .08em; text-transform: uppercase; font-size: 11px; }
-  header .lang { margin-left: auto; }
-  body:has(.sheethead) header .lang { display: none; }
   /* language switch: English | Español, the active side filled */
   .lang { display: inline-flex; gap: 0; padding: 4px; border-radius: 999px; background: var(--accent-soft); border: 1px solid #9fcad6; color: var(--accent); font-weight: 600; font-size: 16px; }
   .lang span { padding: 6px 16px; border-radius: 999px; transition: background .15s, color .15s; }
@@ -216,7 +214,7 @@
 </style>
 </head>
 <body>
-<header><a href="#">Plant QA Forms</a><small>Regions</small><button type="button" class="lang" data-lang data-cur="en" role="switch" aria-label="English / Español"><span>English</span><span>Español</span></button></header>
+<header><a href="#">Plant QA Forms</a><small>Regions</small></header>
 <main id="app"></main>
 
 <dialog id="picker">
@@ -280,6 +278,11 @@ const ES_PATTERNS = [
   [/^Document photo (\d+)$/, 'Foto del documento $1'],
 ];
 let lang = localStorage.getItem('lang') === 'es' ? 'es' : 'en';
+// logs that have Spanish wording; only these show the switch, every other page stays English
+const SPANISH_LOGS = ['/receiving-documents.json'];
+const hasSpanish = url => SPANISH_LOGS.some(end => url.endsWith(end));
+const spanishOn = () => lang === 'es' && !!document.querySelector('[data-lang]');
+let wasSpanish = false;
 const toSpanish = s => {
   const m = /^(\s*(?:← )?)(.*?)(\s*\*?\s*)$/s.exec(s);   // keep a leading "← " and a trailing " *"
   let out = m[2] && ES[m[2]];
@@ -289,7 +292,7 @@ const toSpanish = s => {
 // n.__set remembers what we last wrote; if the app has since changed the text, that is the new English.
 const swap = (cur, set, en, put) => {
   const base = cur === set ? en : cur;
-  const want = lang === 'es' ? toSpanish(base) : base;
+  const want = spanishOn() ? toSpanish(base) : base;
   if (want !== cur) put(want);
   return [base, want];
 };
@@ -316,9 +319,10 @@ const setLang = next => {
     b.dataset.cur = lang;
     b.setAttribute('aria-checked', lang === 'es' ? 'true' : 'false');
   });
+  wasSpanish = spanishOn();
   localize(document.body);
 };
-// one button in the header, and one under the title on a log page (the header one is hidden there)
+// the switch sits under the title of logs listed in SPANISH_LOGS
 // tapping a side picks that language; tapping the frame flips it
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-lang]'); if (!b) return;
@@ -326,7 +330,10 @@ document.addEventListener('click', e => {
   setLang(side ? (side === b.lastElementChild ? 'es' : 'en') : (lang === 'es' ? 'en' : 'es'));
 });
 const langObserver = new MutationObserver(records => {
-  if (lang !== 'es') return;
+  // moving between a Spanish log and an English-only page: redo the whole page (header included)
+  const on = spanishOn();
+  if (on !== wasSpanish) { wasSpanish = on; localize(document.body); langObserver.takeRecords(); return; }
+  if (!on) return;
   for (const r of records) localize(r.target);
   langObserver.takeRecords();   // drop the records our own swaps just made
 });
@@ -836,7 +843,7 @@ async function renderSheet(url, backHref, backLabel, formIdentity = null) {
     <a class="crumb" href="${backHref}">← ${esc(backLabel)}</a>
     <div class="sheethead">
       <h1>${esc(s.name)}</h1>
-      <button type="button" class="lang" data-lang data-cur="${lang}" role="switch" aria-checked="${lang === 'es'}" aria-label="English / Español"><span>English</span><span>Español</span></button>
+      ${hasSpanish(url) ? `<button type="button" class="lang" data-lang data-cur="${lang}" role="switch" aria-checked="${lang === 'es'}" aria-label="English / Español"><span>English</span><span>Español</span></button>` : ''}
       ${s.hideMeta ? '' : `<div class="meta"><span class="logcode">${esc(s.code)}</span>${esc(s.frequency || '')}</div>`}
       ${s.description ? `<p class="desc">${esc(s.description)}</p>` : ''}
     </div>

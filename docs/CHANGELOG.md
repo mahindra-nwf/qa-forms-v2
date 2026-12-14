@@ -2,6 +2,14 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-14 — Language switch only on logs with Spanish wording
+
+**Owner report:** The English | Español switch showed on every log, but only Receiving Documents is translated.
+
+**Change:** The switch now renders only for logs listed in `SPANISH_LOGS` (currently Receiving Documents) and is removed from the header on home and region pages. Pages without the switch always show English, even when the iPad's saved choice is Spanish; returning to Receiving Documents restores Spanish. File: `public/index.html`.
+
+**Verification:** Local (port 8083): home has no switch; Receiving Documents switches to Spanish (h1 and header); opening Log 025 afterwards shows English with no switch; back on Receiving Documents Spanish returns. No console errors.
+
 ## 2026-12-14 — Camera icon on Open camera; English | Español switch
 
 **Owner request:** Show a camera icon with small text under it on the Open camera tile, and turn the language button into a toggle switch between English and Spanish.
