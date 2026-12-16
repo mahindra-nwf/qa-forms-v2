@@ -31,6 +31,7 @@
   .site-pick button { border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 18px; font-weight: 600; padding: 8px 22px; border-radius: 999px; min-height: 44px; cursor: pointer; }
   .site-pick button[aria-checked=true] { background: var(--accent); color: #fff; }
   .site-pick { flex-wrap: wrap; }
+  .sheethead .site-pick { margin: 10px 0 0; }
   .site-pick .locked { font-size: 18px; font-weight: 600; }
   .site-pick .lockbox { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
   .site-pick .lockbox input { width: 140px; font-size: 18px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
@@ -931,8 +932,8 @@ async function renderSheet(url, backHref, backLabel, formIdentity = null) {
     <a class="crumb" href="${backHref}">← ${esc(backLabel)}</a>
     <div class="sheethead">
       <h1>${esc(s.name)}</h1>
-      ${hasSpanish(url) ? `<button type="button" class="lang" data-lang data-cur="${lang}" role="switch" aria-checked="${lang === 'es'}" aria-label="English / Español"><span>English</span><span>Español</span></button>` : ''}
       ${canSave ? sitePickHtml() : ''}
+      ${hasSpanish(url) ? `<button type="button" class="lang" data-lang data-cur="${lang}" role="switch" aria-checked="${lang === 'es'}" aria-label="English / Español"><span>English</span><span>Español</span></button>` : ''}
       ${s.hideMeta ? '' : `<div class="meta"><span class="logcode">${esc(s.code)}</span>${esc(s.frequency || '')}</div>`}
       ${s.description ? `<p class="desc">${esc(s.description)}</p>` : ''}
     </div>

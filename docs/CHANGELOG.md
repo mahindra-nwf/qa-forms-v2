@@ -2,6 +2,14 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-16 — Plant switch above the language switch
+
+**Owner request:** Show the Plant switch above the English | Español switch on Receiving Documents.
+
+**Change:** The Plant switch now renders directly under the title, before the language switch, with 10 px space above it. File: `public/index.html`.
+
+**Verification:** Local Receiving Documents (port 8082): Plant switch under the title, language switch below it, no overlap.
+
 ## 2026-12-16 — Receiving Documents records the plant (Des Moines or Kent), locked with a code
 
 **Owner request:** Use the same app at both plants, Des Moines and Kent, and keep each plant's receiving photos apart. Lock the plant on each iPad with a code. The owner confirmed every delivery saved before this change came from Des Moines.
