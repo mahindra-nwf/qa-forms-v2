@@ -25,6 +25,20 @@
   .lang[data-cur=en] span:first-child, .lang[data-cur=es] span:last-child { background: var(--accent); color: #fff; }
   .sheethead .lang { margin: 14px 0 12px; font-size: 20px; }
   .sheethead .lang span { padding: 8px 22px; }
+  /* plant switch on Receiving Documents: which plant this iPad is at, remembered on the iPad */
+  .site-pick { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
+  .site-pick .seg2 { display: inline-flex; padding: 4px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); }
+  .site-pick button { border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 18px; font-weight: 600; padding: 8px 22px; border-radius: 999px; min-height: 44px; cursor: pointer; }
+  .site-pick button[aria-checked=true] { background: var(--accent); color: #fff; }
+  .site-pick { flex-wrap: wrap; }
+  .site-pick .locked { font-size: 18px; font-weight: 600; }
+  .site-pick .lockbox { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
+  .site-pick .lockbox input { width: 140px; font-size: 18px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+  .site-pick .lockbox .msg { width: 100%; }
+  .site-pick .lockbox .msg.error { color: #c0392b; }
+  .site-pick .lockbtn { min-height: 44px; padding: 8px 18px; border-radius: 999px; border: 1px solid var(--accent); background: var(--card); color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
+  .site-pick .lockbtn.primary { background: var(--accent); color: #fff; }
+  .site-pick.missing .seg2 { border-color: #c0392b; box-shadow: 0 0 0 2px #f6d5d1; }
   header { flex-wrap: wrap; row-gap: 6px; }
   /* home-screen app draws under the clock/battery bar: keep the header below it */
   header { padding-top: max(12px, env(safe-area-inset-top)); padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
@@ -256,6 +270,21 @@ const ES = {
   'Enter your name before submitting': 'Escriba su nombre antes de enviar',
   "Preview: entries aren't saved yet.": 'Vista previa: los datos aún no se guardan.',
   'Save': 'Guardar',
+  'Plant': 'Planta',
+  'Locked': 'Bloqueada',
+  'Change': 'Cambiar',
+  'Lock': 'Bloquear',
+  'Unlock': 'Desbloquear',
+  'Cancel': 'Cancelar',
+  'New code': 'Código nuevo',
+  'Repeat code': 'Repita el código',
+  'Code': 'Código',
+  'Set a code of at least 4 digits to lock the plant on this iPad.': 'Ponga un código de al menos 4 dígitos para bloquear la planta en este iPad.',
+  'Enter the code to change the plant.': 'Escriba el código para cambiar la planta.',
+  'Wrong code.': 'Código incorrecto.',
+  'The two codes do not match.': 'Los dos códigos no coinciden.',
+  'Use at least 4 digits.': 'Use al menos 4 dígitos.',
+  'Choose the plant (Des Moines or Kent) before saving.': 'Elija la planta (Des Moines o Kent) antes de guardar.',
   'Saving…': 'Guardando…',
   'Retry': 'Reintentar',
   'Remove': 'Quitar',
@@ -339,6 +368,65 @@ const langObserver = new MutationObserver(records => {
 });
 langObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
 setLang(lang);
+// Which plant this iPad is at; sent with every Receiving Documents save so the admin page can
+// keep Des Moines and Kent apart. Empty until someone picks it on the iPad.
+const SITES = [['DES-MOINES', 'Des Moines'], ['KENT', 'Kent']];
+let deviceSite = '';
+try { deviceSite = localStorage.getItem('site') || ''; } catch {}
+if (!SITES.some(([code]) => code === deviceSite)) deviceSite = '';
+// The plant is locked with a code set on each iPad (kept only as a SHA-256 hash in this iPad's storage),
+// so staff cannot switch plants by accident. Forgot the code: clear this website's data in Safari settings.
+let siteCode = '';
+try { siteCode = localStorage.getItem('siteCode') || ''; } catch {}
+let siteMode = '';   // '' = locked if a plant and code are set; 'unlock' = asking for the code; 'edit' = choosing
+const siteLabel = code => (SITES.find(([c]) => c === code) || [])[1] || '';
+const hashCode = async code => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('qa-site:' + code)))]
+  .map(b => b.toString(16).padStart(2, '0')).join('');
+const codeInput = (name, label) => `<input type="password" inputmode="numeric" autocomplete="off" data-code="${name}" placeholder="${label}" aria-label="${label}">`;
+function sitePickHtml() {
+  const locked = deviceSite && siteCode && siteMode !== 'edit';
+  if (locked && siteMode !== 'unlock') return `<div class="site-pick" data-site-pick><span class="sub">Plant</span>
+    <span class="locked">${siteLabel(deviceSite)}</span><span class="sub">Locked</span>
+    <button type="button" class="lockbtn" data-site-change>Change</button></div>`;
+  if (locked) return `<div class="site-pick" data-site-pick><span class="sub">Plant</span>
+    <span class="locked">${siteLabel(deviceSite)}</span>
+    <div class="lockbox"><span class="sub msg" data-site-msg>Enter the code to change the plant.</span>${codeInput('code', 'Code')}
+      <button type="button" class="lockbtn primary" data-site-unlock>Unlock</button><button type="button" class="lockbtn" data-site-cancel>Cancel</button></div></div>`;
+  return `<div class="site-pick" data-site-pick><span class="sub">Plant</span><span class="seg2" role="radiogroup" aria-label="Plant">${SITES.map(([code, label]) =>
+    `<button type="button" role="radio" data-site="${code}" aria-checked="${deviceSite === code}">${label}</button>`).join('')}</span>
+    ${deviceSite ? `<div class="lockbox">${siteCode ? '' : `<span class="sub msg" data-site-msg>Set a code of at least 4 digits to lock the plant on this iPad.</span>${codeInput('code', 'New code')}${codeInput('repeat', 'Repeat code')}`}
+      <button type="button" class="lockbtn primary" data-site-lock>Lock</button></div>` : ''}</div>`;
+}
+function wireSitePick(root) {
+  const box = root.querySelector('[data-site-pick]');
+  const redraw = () => { box.outerHTML = sitePickHtml(); wireSitePick(root); };
+  const say = text => { const m = box.querySelector('[data-site-msg]'); m.textContent = text; m.classList.add('error'); };
+  const val = name => (box.querySelector(`[data-code="${name}"]`)?.value || '').trim();
+  box.querySelectorAll('[data-site]').forEach(button => button.onclick = () => {
+    deviceSite = button.dataset.site;
+    try { localStorage.setItem('site', deviceSite); } catch {}
+    redraw();
+  });
+  const change = box.querySelector('[data-site-change]');
+  if (change) change.onclick = () => { siteMode = 'unlock'; redraw(); root.querySelector('[data-code="code"]')?.focus(); };
+  const cancel = box.querySelector('[data-site-cancel]');
+  if (cancel) cancel.onclick = () => { siteMode = ''; redraw(); };
+  const unlock = box.querySelector('[data-site-unlock]');
+  if (unlock) unlock.onclick = async () => {
+    if (await hashCode(val('code')) !== siteCode) return say('Wrong code.');
+    siteMode = 'edit'; redraw();
+  };
+  const lock = box.querySelector('[data-site-lock]');
+  if (lock) lock.onclick = async () => {
+    if (!siteCode) {
+      if (!/^\d{4,}$/.test(val('code'))) return say('Use at least 4 digits.');
+      if (val('code') !== val('repeat')) return say('The two codes do not match.');
+      siteCode = await hashCode(val('code'));
+      try { localStorage.setItem('siteCode', siteCode); } catch {}
+    }
+    siteMode = ''; redraw();
+  };
+}
 const SUBMIT_URL = location.hostname === 'localhost' || location.hostname === '127.0.0.1'
   ? 'http://127.0.0.1:56421/functions/v1/receiving-documents-submit'
   : 'https://fhmcntcvvcwxmikipjgu.supabase.co/functions/v1/receiving-documents-submit';
@@ -844,6 +932,7 @@ async function renderSheet(url, backHref, backLabel, formIdentity = null) {
     <div class="sheethead">
       <h1>${esc(s.name)}</h1>
       ${hasSpanish(url) ? `<button type="button" class="lang" data-lang data-cur="${lang}" role="switch" aria-checked="${lang === 'es'}" aria-label="English / Español"><span>English</span><span>Español</span></button>` : ''}
+      ${canSave ? sitePickHtml() : ''}
       ${s.hideMeta ? '' : `<div class="meta"><span class="logcode">${esc(s.code)}</span>${esc(s.frequency || '')}</div>`}
       ${s.description ? `<p class="desc">${esc(s.description)}</p>` : ''}
     </div>
@@ -861,7 +950,7 @@ async function renderSheet(url, backHref, backLabel, formIdentity = null) {
   wireSheet(s);
   wirePhotos(form);
   form.collectSubmission = () => ({ ...collectSubmissionSnapshot(form, s), formIdentity });
-  if (canSave) wireReceivingDocumentsSubmit(form);
+  if (canSave) { wireSitePick(app); wireReceivingDocumentsSubmit(form); }
 }
 
 async function submissionRequest(body) {
@@ -897,6 +986,13 @@ function wireReceivingDocumentsSubmit(form) {
     const maxBytes = Number(documents.dataset.maxBytes) || 6 * 1024 * 1024;
     const allowed = new Set(documents.dataset.allowedTypes.split('|').filter(Boolean));
     const invalid = files.find(file => file.size < 1 || file.size > maxBytes || !allowed.has(file.type));
+    if (!deviceSite) {
+      status.textContent = 'Choose the plant (Des Moines or Kent) before saving.';
+      status.className = 'sub save-state error';
+      app.querySelector('[data-site-pick]')?.classList.add('missing');
+      app.querySelector('[data-site-pick]')?.scrollIntoView({ block: 'center' });
+      return;
+    }
     if (name.length < 2 || name.length > 120) {
       status.textContent = 'Enter the uploader’s full name before saving.';
       status.className = 'sub save-state error';
@@ -929,6 +1025,7 @@ function wireReceivingDocumentsSubmit(form) {
         pending = {
           recordId: started.recordId,
           eventAt,
+          site: deviceSite,
           uploads: started.uploads.map((upload, index) => ({ ...upload, file: files[index], uploaded: false }))
         };
       }
@@ -960,6 +1057,7 @@ function wireReceivingDocumentsSubmit(form) {
         recordId: pending.recordId,
         idempotencyKey,
         uploaderName: name,
+        site: pending.site,
         eventAt: pending.eventAt,
         attachments
       });

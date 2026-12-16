@@ -171,6 +171,11 @@ Deno.serve(async (request) => {
   const idempotencyKey = typeof body.idempotencyKey === "string" ? body.idempotencyKey : "";
   const uploaderName = typeof body.uploaderName === "string" ? body.uploaderName.trim() : "";
   const eventAt = typeof body.eventAt === "string" ? body.eventAt : "";
+  // plant the iPad is at; older app versions send none, which was always Des Moines
+  const site = body.site === undefined ? "DES-MOINES" : body.site;
+  if (site !== "DES-MOINES" && site !== "KENT") {
+    return response(origin, { error: "Choose the plant (Des Moines or Kent) before saving." }, 400);
+  }
   if (!uuidPattern.test(recordId) || !uuidPattern.test(idempotencyKey) ||
       uploaderName.length < 2 || uploaderName.length > 120 ||
       Number.isNaN(Date.parse(eventAt)) ||
@@ -231,6 +236,7 @@ Deno.serve(async (request) => {
         p_uploader_name: uploaderName,
         p_event_at: eventAt,
         p_attachments: metadata,
+        p_site: site,
       },
     );
     if (commitError) throw commitError;

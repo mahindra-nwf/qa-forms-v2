@@ -67,15 +67,15 @@ SELECT ok(
   'anonymous clients cannot read submission rate events'
 );
 SELECT ok(
-  NOT has_function_privilege('anon', 'public.commit_receiving_documents(uuid,uuid,text,timestamptz,jsonb)', 'EXECUTE'),
+  NOT has_function_privilege('anon', 'public.commit_receiving_documents(uuid,uuid,text,timestamptz,jsonb,text)', 'EXECUTE'),
   'anonymous clients cannot commit Receiving Documents directly'
 );
 SELECT ok(
-  NOT has_function_privilege('authenticated', 'public.commit_receiving_documents(uuid,uuid,text,timestamptz,jsonb)', 'EXECUTE'),
+  NOT has_function_privilege('authenticated', 'public.commit_receiving_documents(uuid,uuid,text,timestamptz,jsonb,text)', 'EXECUTE'),
   'authenticated clients cannot bypass the submission service'
 );
 SELECT ok(
-  has_function_privilege('service_role', 'public.commit_receiving_documents(uuid,uuid,text,timestamptz,jsonb)', 'EXECUTE'),
+  has_function_privilege('service_role', 'public.commit_receiving_documents(uuid,uuid,text,timestamptz,jsonb,text)', 'EXECUTE'),
   'the server role can commit a validated Receiving Documents record'
 );
 

@@ -2,6 +2,17 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-16 — Receiving Documents records the plant (Des Moines or Kent), locked with a code
+
+**Owner request:** Use the same app at both plants, Des Moines and Kent, and keep each plant's receiving photos apart. Lock the plant on each iPad with a code. The owner confirmed every delivery saved before this change came from Des Moines.
+
+**Change:**
+- iPad (`public/index.html`): Receiving Documents shows a Plant switch (Des Moines | Kent). After picking a plant, a code of at least 4 digits locks it; the iPad keeps only a SHA-256 hash of the code in local storage (no code is in the repository). Changing the plant needs the code. Save is refused until a plant is chosen, and the save sends `site`. Spanish wording added for the new text. A forgotten code is reset by clearing the site's data in Safari settings.
+- Database (`supabase/migrations/20261216120000_receiving_documents_site.sql`): `log_records.site` (`DES-MOINES` | `KENT`, default `DES-MOINES`, so all existing rows are Des Moines) with an index; `commit_receiving_documents` gains `p_site` (default `DES-MOINES`, other values rejected). `supabase/tests/recorded_forms_test.sql` updated for the new signature.
+- Save function (`supabase/functions/receiving-documents-submit/index.ts`): accepts `site`; a request without it (older app) saves as Des Moines; anything else returns 400.
+
+**Verification:** Local database: migration applied; a KENT save stored KENT, a save without the plant stored DES-MOINES, an unknown plant was rejected; all 30 recorded-forms pgTAP checks passed. Local iPad page (port 8082): save without a plant shows the message; short and mismatched codes rejected; lock survives reload; wrong code does not unlock; right code unlocks and relocking works. Hosted: migration `20261216120000_receiving_documents_site` applied with `supabase db push` (dry run first, only this file); `receiving-documents-submit` version 5 is ACTIVE with JWT verification off as before.
+
 ## 2026-12-14 — Language switch only on logs with Spanish wording
 
 **Owner report:** The English | Español switch showed on every log, but only Receiving Documents is translated.
