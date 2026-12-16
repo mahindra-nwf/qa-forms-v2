@@ -6,7 +6,7 @@ Newest entries first. Every entry records what changed, why, affected files or s
 
 **Owner request:** Show the Plant switch above the English | Español switch on Receiving Documents.
 
-**Change:** The Plant switch now renders directly under the title, before the language switch, with 10 px space above it. File: `public/index.html`.
+**Change:** The Plant switch now renders directly under the title, before the language switch, with 10 px space above it. The small "Plant" label in front of it was removed at the owner's request (the switch keeps its accessible name). File: `public/index.html`.
 
 **Verification:** Local Receiving Documents (port 8082): Plant switch under the title, language switch below it, no overlap.
 

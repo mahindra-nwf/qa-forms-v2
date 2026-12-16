@@ -386,14 +386,14 @@ const hashCode = async code => [...new Uint8Array(await crypto.subtle.digest('SH
 const codeInput = (name, label) => `<input type="password" inputmode="numeric" autocomplete="off" data-code="${name}" placeholder="${label}" aria-label="${label}">`;
 function sitePickHtml() {
   const locked = deviceSite && siteCode && siteMode !== 'edit';
-  if (locked && siteMode !== 'unlock') return `<div class="site-pick" data-site-pick><span class="sub">Plant</span>
+  if (locked && siteMode !== 'unlock') return `<div class="site-pick" data-site-pick>
     <span class="locked">${siteLabel(deviceSite)}</span><span class="sub">Locked</span>
     <button type="button" class="lockbtn" data-site-change>Change</button></div>`;
-  if (locked) return `<div class="site-pick" data-site-pick><span class="sub">Plant</span>
+  if (locked) return `<div class="site-pick" data-site-pick>
     <span class="locked">${siteLabel(deviceSite)}</span>
     <div class="lockbox"><span class="sub msg" data-site-msg>Enter the code to change the plant.</span>${codeInput('code', 'Code')}
       <button type="button" class="lockbtn primary" data-site-unlock>Unlock</button><button type="button" class="lockbtn" data-site-cancel>Cancel</button></div></div>`;
-  return `<div class="site-pick" data-site-pick><span class="sub">Plant</span><span class="seg2" role="radiogroup" aria-label="Plant">${SITES.map(([code, label]) =>
+  return `<div class="site-pick" data-site-pick><span class="seg2" role="radiogroup" aria-label="Plant">${SITES.map(([code, label]) =>
     `<button type="button" role="radio" data-site="${code}" aria-checked="${deviceSite === code}">${label}</button>`).join('')}</span>
     ${deviceSite ? `<div class="lockbox">${siteCode ? '' : `<span class="sub msg" data-site-msg>Set a code of at least 4 digits to lock the plant on this iPad.</span>${codeInput('code', 'New code')}${codeInput('repeat', 'Repeat code')}`}
       <button type="button" class="lockbtn primary" data-site-lock>Lock</button></div>` : ''}</div>`;
