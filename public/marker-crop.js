@@ -528,7 +528,6 @@
   const UNTURN = { 90: () => cv.ROTATE_90_COUNTERCLOCKWISE, 180: () => cv.ROTATE_180, 270: () => cv.ROTATE_90_CLOCKWISE };
 
   // ---------- one photo ----------
-  // opts.edgesOnly: ignore magnets and crop by the page edges (scan-test.html's no-magnet button); the form uses the default
   // opts.corners: 4 [x, y] in canvas pixels set by hand (corner-edit.js, after a photo with 0-2 magnets): crop exactly there;
   //   opts.markers: the magnets that photo had (result.magnets), painted out like in a magnet crop
   // result.askCorners: fewer than 3 usable magnets, so the page asks the worker to set the corners by hand, starting
@@ -540,9 +539,8 @@
     const retake = (code, message) => reasons.push({ code, message });
     const note = (code, message) => notes.push({ code, message });
     try {
-      const found = opts.edgesOnly || opts.corners ? [] : findMarkers(src);
+      const found = opts.corners ? [] : findMarkers(src);
       metrics.markers_found = opts.corners ? (opts.markers || []).length : found.length;
-      if (opts.edgesOnly) metrics.mode = 'edges only';
       // finishing steps for either crop: picture checks, then upright
       const finish = (cropped, corners) => {
         const { focus, bright } = focusAndBrightness(cropped), gl = glare(cropped);
@@ -582,8 +580,7 @@
         Object.assign(metrics, { crop_method: 'edges', crop_score: ec.score });
         if (ec.rebuilt) metrics.corner_rebuilt = ec.rebuilt;
         if (!ec.ok) {
-          retake('no_page', opts.edgesOnly ? "Couldn't find the page edges. Lay the page flat on a darker surface with all four corners in view."
-            : "Couldn't find the page edges. Put the magnets on the corners, or lay the page flat on a darker surface with all four corners in view.");
+          retake('no_page', "Couldn't find the page edges. Put the magnets on the corners, or lay the page flat on a darker surface with all four corners in view.");
           return { verdict: 'retake', reasons, notes, metrics, page: null, corners: null, askCorners: true, ms: Math.round(performance.now() - t0) };
         }
         const cut = cutSides(ec.corners, w, h);
