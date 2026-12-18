@@ -16,7 +16,19 @@
   .pick { display: flex; gap: 12px; margin: 4px 0 14px; }
   .pick label { flex: 1; text-align: center; font-weight: 600; font-size: 19px; padding: 18px 10px; border-radius: 14px; cursor: pointer; }
   .cam { background: #1d4ed8; color: #fff; } .lib { background: #e5e7eb; } .edge { background: #0f766e; color: #fff; }
+  .pick button { flex: 1; font: inherit; font-weight: 600; font-size: 19px; padding: 18px 10px; border-radius: 14px; border: 0; cursor: pointer; }
+  .livebtn { background: #7c3aed; color: #fff; }
   .hint { color: #555; font-size: 14px; margin: -6px 0 14px; }
+  /* 4K live view: the browser's camera stream with the outline drawn on top */
+  .live { position: fixed; inset: 0; z-index: 8; background: #000; }
+  .live[hidden] { display: none; }
+  .live video, .live canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .live canvas { pointer-events: none; }
+  .ltop { position: absolute; top: 0; left: 0; right: 0; display: flex; gap: 12px; align-items: center; padding: calc(10px + env(safe-area-inset-top)) 14px 10px; background: #000a; color: #fff; font-size: 14px; }
+  .ltop button { font: inherit; font-size: 16px; font-weight: 600; padding: 9px 14px; border-radius: 10px; border: 0; background: #fff; color: #111; cursor: pointer; }
+  .lhint { position: absolute; left: 50%; bottom: calc(118px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 10px 16px; border-radius: 12px; background: #000b; color: #fff; font-weight: 700; font-size: 18px; text-align: center; max-width: 90%; }
+  .lhint.ok { background: #15803de0; } .lhint.warn { background: #a16207e0; } .lhint.bad { background: #b91c1ce0; }
+  .shutter { position: absolute; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: 76px; height: 76px; border-radius: 50%; border: 6px solid #fff; background: #fff6; cursor: pointer; }
   .card { background: #fff; border-radius: 14px; padding: 14px; margin: 0 0 16px; box-shadow: 0 1px 4px #0001; }
   .card h2 { font-size: 16px; margin: 0 0 8px; color: #444; font-weight: 600; }
   .banner { border-radius: 12px; padding: 10px 14px; margin: 0 0 10px; font-weight: 700; font-size: 18px; }
@@ -46,10 +58,18 @@
   </div>
   <div class="pick">
     <label class="edge">📄 No-magnet scan (page edges only)<input type="file" accept="image/*" capture="environment" hidden data-pick="camera" data-edges></label>
+    <button type="button" class="livebtn" id="liveBtn">🎥 4K live view (outline while aiming)</button>
   </div>
-  <p class="hint"><b>Take photo</b> opens the same camera as the form. <b>Choose from Photos</b> lets you pick a picture taken with the Camera app, to compare the two. <b>No-magnet scan</b> ignores magnets and finds the page by its edges: lay one page on a darker surface with all four corners in view.</p>
+  <p class="hint"><b>Take photo</b> opens the same camera as the form. <b>Choose from Photos</b> lets you pick a picture taken with the Camera app, to compare the two. <b>No-magnet scan</b> ignores magnets and finds the page by its edges: lay one page on a darker surface with all four corners in view. <b>4K live view</b> shows the camera inside this page and draws the page outline while you aim; it captures by itself when the page is steady. Its photos are video frames (at most 3840×2160), to compare with the camera screen.</p>
   <div id="results"></div>
 </main>
+<div class="live" id="live" hidden>
+  <video id="lv" playsinline muted autoplay></video>
+  <canvas id="lc"></canvas>
+  <div class="ltop"><button type="button" id="lclose">✕ Close</button><span id="lstat">Starting camera…</span></div>
+  <div class="lhint" id="lhint">Starting…</div>
+  <button type="button" class="shutter" id="lshot" aria-label="Capture now"></button>
+</div>
 <script>
 'use strict';
 const $ = s => document.querySelector(s);
@@ -67,14 +87,14 @@ async function photoCanvas(file, max = 4096) {
   return { c, w: bmp.width, h: bmp.height };
 }
 
-async function test(file, source, edgesOnly) {
+async function test(file, source, edgesOnly, live) {
   const id = ++n, card = document.createElement('div');
   card.className = 'card';
-  card.innerHTML = `<h2>Test ${id} · ${edgesOnly ? 'No-magnet scan' : source === 'camera' ? 'Take photo' : 'Choose from Photos'}</h2><div class="spin"></div><p style="text-align:center">${cvReady() ? 'Checking…' : 'Loading the scanner (first time only)…'}</p>`;
+  card.innerHTML = `<h2>Test ${id} · ${label(source, edgesOnly)}</h2><div class="spin"></div><p style="text-align:center">${cvReady() ? 'Checking…' : 'Loading the scanner (first time only)…'}</p>`;
   $('#results').prepend(card);
   try {
     const t0 = performance.now();
-    const { c, w, h } = await photoCanvas(file);
+    const { c, w, h } = live || await photoCanvas(file);
     await MarkerCrop.ready();
     await new Promise(r => setTimeout(r, 30));
     const t1 = performance.now();
@@ -85,7 +105,8 @@ async function test(file, source, edgesOnly) {
     const rawUrl = URL.createObjectURL(file), pageUrl = page ? URL.createObjectURL(page) : null;
     const m = res.metrics || {};
     const rows = [
-      ['Photo from camera', `${w} × ${h} px · ${mb(file.size)} · ${esc(file.type || '?')}`],
+      live ? ['Live video frame', `${w} × ${h} px · ${mb(file.size)} as JPEG · ${esc(live.info)}`]
+        : ['Photo from camera', `${w} × ${h} px · ${mb(file.size)} · ${esc(file.type || '?')}`],
       ['Scanner worked on', `${c.width} × ${c.height} px${c.width < w ? ' (shrunk)' : ' (full size)'}`],
       ['Cleaned page', page ? `${res.page.width} × ${res.page.height} px · ${mb(page.size)}` : 'no page found'],
       ['Crop by', edgesOnly ? 'page edges only (magnets ignored)' : m.crop_method === 'edges' ? 'page edges (no magnets found)' : 'magnets'],
@@ -94,7 +115,7 @@ async function test(file, source, edgesOnly) {
       ['Check time on this device', `${((t2 - t1) / 1000).toFixed(1)} s (plus ${((t1 - t0) / 1000).toFixed(1)} s to open the photo)`],
       ...Object.entries(m).filter(([k]) => !['markers_found', 'rotation', 'mode', 'crop_method'].includes(k)).map(([k, v]) => [k.replace(/_/g, ' '), esc(typeof v === 'object' ? JSON.stringify(v) : v)]),
     ];
-    card.innerHTML = `<h2>Test ${id} · ${edgesOnly ? 'No-magnet scan' : source === 'camera' ? 'Take photo' : 'Choose from Photos'} · ${new Date().toLocaleTimeString()}</h2>
+    card.innerHTML = `<h2>Test ${id} · ${label(source, edgesOnly)} · ${new Date().toLocaleTimeString()}</h2>
       <div class="banner ${good ? (notes.length ? 'warn' : 'ok') : 'bad'}">${good ? '✓ Looks good' : '✗ Retake suggested'}</div>
       ${res.reasons.length ? `<ul>${res.reasons.map(r => `<li>${esc(r.message)}</li>`).join('')}</ul>` : ''}
       ${notes.length ? `<p style="color:#555;font-size:14px">${esc(notes.join(' '))}</p>` : ''}
@@ -109,6 +130,137 @@ async function test(file, source, edgesOnly) {
   }
 }
 const cvReady = () => !!(window.cv && window.cv.Mat);
+const label = (source, edgesOnly) => source === 'live' ? '4K live view' : edgesOnly ? 'No-magnet scan' : source === 'camera' ? 'Take photo' : 'Choose from Photos';
+
+// ---------- 4K live view (owner request 2026-12-18) ----------
+// The browser's camera stream (getUserMedia) shown inside the page, with the page outline drawn on top while aiming.
+// The outline is found on a small copy of each frame; at capture, BURST full-size frames are taken and the sharpest is
+// kept. These photos are video frames (iPad: at most 3840x2160), for comparing with the camera screen's photos.
+const LIVE = { SMALL: 960, EVERY_MS: 70, STEADY_MS: 600, MOVE_TOL: 0.02, EDGE: 0.012, BURST: 4 };
+const L = { stream: null, raf: 0, busy: false, capturing: false, smooth: null, k: 1, steadySince: 0, last: 0, n: 0, t: 0, fps: 0, info: '' };
+const lv = $('#lv'), lc = $('#lc'), lsmall = document.createElement('canvas');
+const lhint = (text, kind) => { const h = $('#lhint'); h.textContent = text; h.className = 'lhint' + (kind ? ' ' + kind : ''); };
+const nextFrame = () => new Promise(r => lv.requestVideoFrameCallback ? lv.requestVideoFrameCallback(() => r()) : requestAnimationFrame(() => r()));
+
+async function liveOpen() {
+  $('#live').hidden = false; $('#lstat').textContent = 'Starting camera…'; lhint('Loading the scanner…');
+  if (!navigator.mediaDevices?.getUserMedia) { lhint('This browser does not allow a live camera on this page.', 'bad'); return; }
+  try {
+    const cvLoad = MarkerCrop.ready();
+    L.stream = await navigator.mediaDevices.getUserMedia({ audio: false,
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 }, frameRate: { ideal: 30 } } });
+    lv.srcObject = L.stream; await lv.play();
+    const track = L.stream.getVideoTracks()[0];
+    try { await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (e) { /* Safari: focus is not ours to set */ }
+    const st = track.getSettings ? track.getSettings() : {};
+    L.info = `stream ${st.width || '?'} × ${st.height || '?'}${st.frameRate ? ' @ ' + Math.round(st.frameRate) + ' fps' : ''}`;
+    await cvLoad;
+    Object.assign(L, { smooth: null, steadySince: 0, capturing: false, busy: false, n: 0, t: performance.now() });
+    lhint('Point at one page');
+    L.raf = requestAnimationFrame(liveTick);
+  } catch (e) {
+    lhint(e.name === 'NotAllowedError' ? 'Camera access was refused. Allow the camera for this site in Safari, then try again.'
+      : 'Could not start the live camera: ' + (e.message || e), 'bad');
+  }
+}
+function liveClose() {
+  cancelAnimationFrame(L.raf); L.raf = 0;
+  if (L.stream) L.stream.getTracks().forEach(t => t.stop());
+  L.stream = null; lv.srcObject = null; $('#live').hidden = true;
+}
+
+function liveTick(now) {
+  L.raf = requestAnimationFrame(liveTick);
+  if (L.busy || L.capturing || !lv.videoWidth || now - L.last < LIVE.EVERY_MS) return;
+  L.last = now; L.busy = true;
+  try {
+    const vw = lv.videoWidth, vh = lv.videoHeight, k = Math.min(1, LIVE.SMALL / Math.max(vw, vh));
+    lsmall.width = Math.round(vw * k); lsmall.height = Math.round(vh * k); L.k = k;
+    lsmall.getContext('2d', { willReadFrequently: true }).drawImage(lv, 0, 0, lsmall.width, lsmall.height);
+    const src = cv.imread(lsmall);
+    let quad = null, how = '', found = [];
+    try {
+      found = MarkerCrop.findMarkers(src);
+      const fr = found.length >= 3 ? MarkerCrop.pageCorners(found) : null;
+      if (fr) { quad = fr.quad; how = `${found.length} magnets`; }
+      else if (found.length === 0) {
+        const ec = MarkerCrop.edgeCrop(src);
+        if (ec.page) ec.page.delete();
+        if (ec.ok) { quad = ec.corners; how = 'page edges'; }
+      }
+    } finally { src.delete(); }
+    const W = lsmall.width, H = lsmall.height;
+    let moved = 1;
+    if (quad && L.smooth) moved = Math.max(...quad.map((p, i) => Math.hypot(p[0] - L.smooth[i][0], p[1] - L.smooth[i][1]))) / W;
+    L.smooth = quad ? (L.smooth && moved < 0.08 ? L.smooth.map((p, i) => [(p[0] + quad[i][0]) / 2, (p[1] + quad[i][1]) / 2]) : quad) : null;
+    const cut = quad && quad.some(([x, y]) => x < W * LIVE.EDGE || y < H * LIVE.EDGE || x > W * (1 - LIVE.EDGE) || y > H * (1 - LIVE.EDGE));
+    if (quad && !cut && moved < LIVE.MOVE_TOL) L.steadySince = L.steadySince || now; else L.steadySince = 0;
+    const p = L.steadySince ? Math.min(1, (now - L.steadySince) / LIVE.STEADY_MS) : 0;
+    if (!quad) lhint(found.length ? `Found ${found.length} magnet${found.length > 1 ? 's' : ''}. Keep at least 3 in view.` : 'Looking for the page…', 'bad');
+    else if (cut) lhint('Page edge cut off – move back a little', 'warn');
+    else if (p < 1) lhint(`Hold steady… (${how})`, 'warn');
+    drawOutline(L.smooth, cut ? '#f97316' : p >= 1 ? '#22c55e' : '#facc15', p);
+    L.n++;
+    if (now - L.t > 1000) { L.fps = Math.round(L.n * 1000 / (now - L.t)); L.n = 0; L.t = now; }
+    $('#lstat').textContent = `${vw} × ${vh} video · outline ${L.fps} fps`;
+    if (p >= 1) liveCapture();
+  } catch (e) {
+    lhint('Live check failed: ' + (e.message || e), 'bad');
+  } finally { L.busy = false; }
+}
+
+function drawOutline(q, color, progress) {
+  const dpr = window.devicePixelRatio || 1, cw = lc.clientWidth, ch = lc.clientHeight;
+  if (lc.width !== Math.round(cw * dpr) || lc.height !== Math.round(ch * dpr)) { lc.width = Math.round(cw * dpr); lc.height = Math.round(ch * dpr); }
+  const g = lc.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, cw, ch);
+  if (!q || !lv.videoWidth) return;
+  const vw = lv.videoWidth, vh = lv.videoHeight, s = Math.min(cw / vw, ch / vh), ox = (cw - vw * s) / 2, oy = (ch - vh * s) / 2;
+  const pts = q.map(([x, y]) => [x / L.k * s + ox, y / L.k * s + oy]);
+  g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath();
+  g.fillStyle = color + '40'; g.fill(); g.lineWidth = 4; g.strokeStyle = color; g.stroke();
+  if (progress > 0 && progress < 1) {   // steadiness ring in the middle of the page
+    const cx = pts.reduce((a, p) => a + p[0], 0) / 4, cy = pts.reduce((a, p) => a + p[1], 0) / 4;
+    g.beginPath(); g.arc(cx, cy, 26, -Math.PI / 2, -Math.PI / 2 + progress * 2 * Math.PI); g.lineWidth = 7; g.strokeStyle = '#fff'; g.stroke();
+  }
+}
+
+// sharpness of the middle of the page at full resolution (for picking the best frame of the burst)
+function frameSharpness(c, q) {
+  const xs = q ? q.map(p => p[0]) : [0, c.width], ys = q ? q.map(p => p[1]) : [0, c.height];
+  const x0 = Math.max(0, Math.min(...xs)), x1 = Math.min(c.width, Math.max(...xs)), y0 = Math.max(0, Math.min(...ys)), y1 = Math.min(c.height, Math.max(...ys));
+  const rw = Math.max(16, Math.min(1200, Math.round((x1 - x0) / 2))), rh = Math.max(16, Math.min(1200, Math.round((y1 - y0) / 2)));
+  const x = Math.max(0, Math.min(c.width - rw, Math.round((x0 + x1 - rw) / 2))), y = Math.max(0, Math.min(c.height - rh, Math.round((y0 + y1 - rh) / 2)));
+  const m = cv.matFromImageData(c.getContext('2d').getImageData(x, y, rw, rh)), gr = new cv.Mat(), lap = new cv.Mat(), mean = new cv.Mat(), sd = new cv.Mat();
+  cv.cvtColor(m, gr, cv.COLOR_RGBA2GRAY); cv.Laplacian(gr, lap, cv.CV_64F); cv.meanStdDev(lap, mean, sd);
+  const v = sd.data64F[0] ** 2; [m, gr, lap, mean, sd].forEach(t => t.delete());
+  return v;
+}
+
+async function liveCapture() {
+  if (L.capturing || !lv.videoWidth) return;
+  L.capturing = true; lhint('Capturing…', 'ok');
+  try {
+    const vw = lv.videoWidth, vh = lv.videoHeight, q = L.smooth && L.smooth.map(([x, y]) => [x / L.k, y / L.k]);
+    let best = null, bestScore = -1, spare = null;
+    for (let i = 0; i < LIVE.BURST; i++) {   // two full-size canvases at most: the best so far and the one being filled
+      if (i) await nextFrame();
+      const c = spare || document.createElement('canvas'); c.width = vw; c.height = vh;
+      c.getContext('2d', { willReadFrequently: true }).drawImage(lv, 0, 0, vw, vh);
+      const sc = frameSharpness(c, q);
+      if (sc > bestScore) { spare = best; best = c; bestScore = sc; } else spare = c;
+    }
+    const info = `${L.info} · sharpest of ${LIVE.BURST} frames`;
+    liveClose();
+    const raw = await blob(best, 0.92);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    test(new File([raw], 'live-frame.jpg', { type: 'image/jpeg' }), 'live', false, { c: best, w: vw, h: vh, info });
+  } catch (e) {
+    L.capturing = false; lhint('Capture failed: ' + (e.message || e), 'bad');
+  }
+}
+$('#liveBtn').onclick = liveOpen;
+$('#lclose').onclick = liveClose;
+$('#lshot').onclick = () => liveCapture();
 
 document.addEventListener('change', e => {
   const input = e.target.closest('[data-pick]');

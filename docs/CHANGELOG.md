@@ -2,6 +2,14 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-18 — Scan test page: 4K live view
+
+**Owner request:** A 4K live-view button on the scan test page, to compare its quality with the iPadOS camera screen.
+
+**Change:** `public/scan-test.html` only (the form is unchanged). "🎥 4K live view" opens the browser's camera stream (`getUserMedia`, back camera, 3840×2160 asked for) inside the page and draws the page outline on top while aiming: yellow while holding steady, green when capturing, orange when the page runs off the frame, red with a message when no page or only 1–2 magnets are found. The outline is found on a 960 px copy of each frame (magnets first, page edges with no magnets). After 0.6 s steady (or the round shutter button) it takes 4 full-size frames, keeps the sharpest (Laplacian variance of the middle of the page at full resolution), stops the camera and scans that frame with the same `MarkerCrop.run` as the other buttons. The result card names the frame size and the stream's reported size and frame rate. These photos are video frames, so they are expected to be below the camera screen's photos; the button is for comparing the two.
+
+**Verification:** Local build in the browser, with a fake 4K back camera (a canvas stream showing real photos). A magnet photo: outline found from 3 magnets, captured by itself when steady, 3840×2160 frame, "Looks good", magnet crop, turned 90°. A no-magnet photo whose page runs off the frame: orange outline and "Page edge cut off – move back a little", no auto-capture; the shutter captured it and the scan said the page is cut off. The camera stops after a capture and on Close. Outline detection took about 30 ms per frame on this laptop (15 ms magnets, 14 ms edges). Not yet tried on an iPad.
+
 ## 2026-12-18 — Scanner fix: margin trim read freed memory; no-magnet button on the scan test page
 
 **Owner request:** A button on the scan test page for the best no-magnet version (crop by the page edges).
