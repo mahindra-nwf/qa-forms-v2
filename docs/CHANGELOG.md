@@ -2,6 +2,14 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-18 — Scan test page (saves nothing)
+
+**Owner request:** A dummy web page to test the camera scanning on the iPad.
+
+**Change:** `public/scan-test.html` (new, copied into the build by `build-static.js`), served at `/scan-test.html` and not linked from the app. It runs the same scanner as the Receiving Documents button (`marker-crop.js`, full-size photo up to 4096 px) and shows the verdict, the cleaned page next to the raw photo (tap for actual size), and the numbers: photo and page size, magnets found, rotation, check time and the scanner's metrics. "Take photo" opens the same camera as the form; "Choose from Photos" takes a picture from the library, to compare with photos from the Camera app. Nothing is uploaded, saved or sent.
+
+**Verification:** Local static build in the browser: a magnet photo gave "Looks good" with 3 magnets (fourth inferred), turned 90°, full size kept; a 3264×2448 iPad photo through "Choose from Photos" was worked on at full size (2445×3136 cleaned page, 1.5 MB); actual-size zoom opened and closed; the page made no network requests besides its own files and OpenCV.
+
 ## 2026-12-18 — Scan button keeps full camera detail
 
 **Owner request:** Keep the full detail of the camera photo in the cleaned page.

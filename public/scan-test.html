@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Scan test (nothing is saved)</title>
+<!-- Sandbox for the Receiving Documents scan button: same scanner (marker-crop.js), same photo handling as
+     public/index.html, but nothing is uploaded, saved or sent anywhere. Owner request 2026-12-18. -->
+<script src="marker-crop.js" defer></script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, system-ui, Arial, sans-serif; background: #f3f4f6; color: #111; font-size: 17px; }
+  header { position: sticky; top: 0; z-index: 2; background: #fff; box-shadow: 0 1px 6px #0002; padding: 12px 16px calc(12px); }
+  header h1 { font-size: 19px; margin: 0; } header p { margin: 2px 0 0; color: #555; font-size: 14px; }
+  main { max-width: 760px; margin: 0 auto; padding: 14px 14px 60px; }
+  .pick { display: flex; gap: 12px; margin: 4px 0 14px; }
+  .pick label { flex: 1; text-align: center; font-weight: 600; font-size: 19px; padding: 18px 10px; border-radius: 14px; cursor: pointer; }
+  .cam { background: #1d4ed8; color: #fff; } .lib { background: #e5e7eb; }
+  .hint { color: #555; font-size: 14px; margin: -6px 0 14px; }
+  .card { background: #fff; border-radius: 14px; padding: 14px; margin: 0 0 16px; box-shadow: 0 1px 4px #0001; }
+  .card h2 { font-size: 16px; margin: 0 0 8px; color: #444; font-weight: 600; }
+  .banner { border-radius: 12px; padding: 10px 14px; margin: 0 0 10px; font-weight: 700; font-size: 18px; }
+  .ok { background: #dcfce7; color: #15803d; } .bad { background: #fee2e2; color: #b91c1c; } .warn { background: #fef3c7; color: #92400e; }
+  ul { margin: 4px 0 10px; padding-left: 20px; }
+  .imgs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .imgs figure { margin: 0; } .imgs figcaption { font-size: 13px; color: #555; margin-top: 4px; text-align: center; }
+  .imgs img { width: 100%; height: 300px; object-fit: contain; background: #ddd; border-radius: 10px; display: block; cursor: zoom-in; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 10px; }
+  td { padding: 5px 4px; border-top: 1px solid #eee; vertical-align: top; } td:first-child { color: #555; width: 42%; }
+  .row { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+  .row a, .row button { flex: 1; min-width: 140px; text-align: center; font: inherit; font-size: 15px; font-weight: 600; padding: 11px 8px; border-radius: 10px; border: 0; background: #e5e7eb; color: #111; text-decoration: none; cursor: pointer; }
+  .spin { width: 40px; height: 40px; border: 5px solid #c7d2fe; border-top-color: #1d4ed8; border-radius: 50%; animation: s 1s linear infinite; margin: 8px auto; }
+  @keyframes s { to { transform: rotate(360deg); } }
+  .zoom { position: fixed; inset: 0; z-index: 9; background: #111; overflow: auto; -webkit-overflow-scrolling: touch; }
+  .zoom img { display: block; max-width: none; }
+  .zoom .bar { position: fixed; top: 0; left: 0; right: 0; display: flex; gap: 10px; justify-content: space-between; align-items: center; padding: 10px 14px calc(10px); background: #000c; color: #fff; font-size: 14px; }
+  .zoom button { font: inherit; font-size: 16px; font-weight: 600; padding: 9px 14px; border-radius: 10px; border: 0; background: #fff; color: #111; }
+</style>
+</head>
+<body>
+<header><h1>Scan test</h1><p>Same scanner as the Receiving Documents button. Nothing is saved, uploaded or sent.</p></header>
+<main>
+  <div class="pick">
+    <label class="cam">📷 Take photo<input type="file" accept="image/*" capture="environment" hidden data-pick="camera"></label>
+    <label class="lib">🖼 Choose from Photos<input type="file" accept="image/*" hidden data-pick="library"></label>
+  </div>
+  <p class="hint"><b>Take photo</b> opens the same camera as the form. <b>Choose from Photos</b> lets you pick a picture taken with the Camera app, to compare the two.</p>
+  <div id="results"></div>
+</main>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const mb = n => (n / 1048576).toFixed(n < 1048576 ? 2 : 1) + ' MB';
+const blob = (canvas, q) => new Promise(r => canvas.toBlob(r, 'image/jpeg', q));
+let n = 0;
+
+// same as the form (public/index.html ocrPhotoCanvas): upright from the photo's orientation, full size up to 4096 px
+async function photoCanvas(file, max = 4096) {
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return { c, w: bmp.width, h: bmp.height };
+}
+
+async function test(file, source) {
+  const id = ++n, card = document.createElement('div');
+  card.className = 'card';
+  card.innerHTML = `<h2>Test ${id} · ${source === 'camera' ? 'Take photo' : 'Choose from Photos'}</h2><div class="spin"></div><p style="text-align:center">${cvReady() ? 'Checking…' : 'Loading the scanner (first time only)…'}</p>`;
+  $('#results').prepend(card);
+  try {
+    const t0 = performance.now();
+    const { c, w, h } = await photoCanvas(file);
+    await MarkerCrop.ready();
+    await new Promise(r => setTimeout(r, 30));
+    const t1 = performance.now();
+    const res = MarkerCrop.run(c);
+    const t2 = performance.now();
+    const page = res.page ? await blob(res.page, 0.9) : null;
+    const good = res.verdict === 'good', notes = res.notes.map(x => x.message);
+    const rawUrl = URL.createObjectURL(file), pageUrl = page ? URL.createObjectURL(page) : null;
+    const m = res.metrics || {};
+    const rows = [
+      ['Photo from camera', `${w} × ${h} px · ${mb(file.size)} · ${esc(file.type || '?')}`],
+      ['Scanner worked on', `${c.width} × ${c.height} px${c.width < w ? ' (shrunk)' : ' (full size)'}`],
+      ['Cleaned page', page ? `${res.page.width} × ${res.page.height} px · ${mb(page.size)}` : 'no page found'],
+      ['Magnets found', m.markers_found ?? '–'],
+      ['Turned upright by', m.rotation != null ? `${m.rotation}°` : '–'],
+      ['Check time on this device', `${((t2 - t1) / 1000).toFixed(1)} s (plus ${((t1 - t0) / 1000).toFixed(1)} s to open the photo)`],
+      ...Object.entries(m).filter(([k]) => !['markers_found', 'rotation'].includes(k)).map(([k, v]) => [k.replace(/_/g, ' '), esc(typeof v === 'object' ? JSON.stringify(v) : v)]),
+    ];
+    card.innerHTML = `<h2>Test ${id} · ${source === 'camera' ? 'Take photo' : 'Choose from Photos'} · ${new Date().toLocaleTimeString()}</h2>
+      <div class="banner ${good ? (notes.length ? 'warn' : 'ok') : 'bad'}">${good ? '✓ Looks good' : '✗ Retake suggested'}</div>
+      ${res.reasons.length ? `<ul>${res.reasons.map(r => `<li>${esc(r.message)}</li>`).join('')}</ul>` : ''}
+      ${notes.length ? `<p style="color:#555;font-size:14px">${esc(notes.join(' '))}</p>` : ''}
+      <div class="imgs">
+        <figure>${pageUrl ? `<img src="${pageUrl}" data-zoom="${pageUrl}" data-label="Cleaned page, actual size">` : '<img alt="">'}<figcaption>Cleaned page (tap to zoom)</figcaption></figure>
+        <figure><img src="${rawUrl}" data-zoom="${rawUrl}" data-label="Raw photo, actual size"><figcaption>Raw photo (tap to zoom)</figcaption></figure>
+      </div>
+      <table>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v}</td></tr>`).join('')}</table>
+      <div class="row">${pageUrl ? `<a href="${pageUrl}" download="scan-test-${id}-page.jpg">Download cleaned page</a>` : ''}<a href="${rawUrl}" download="scan-test-${id}-raw.jpg">Download raw photo</a></div>`;
+  } catch (e) {
+    card.innerHTML = `<h2>Test ${id}</h2><div class="banner bad">Something went wrong</div><p>${esc(e.message || e)}</p>`;
+  }
+}
+const cvReady = () => !!(window.cv && window.cv.Mat);
+
+document.addEventListener('change', e => {
+  const input = e.target.closest('[data-pick]');
+  if (!input || !input.files[0]) return;
+  const file = input.files[0];
+  input.value = '';
+  test(file, input.dataset.pick);
+});
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-pick]') || e.target.closest('.pick label')) window.MarkerCrop?.ready().catch(() => {});  // load while the camera is open
+  const z = e.target.closest('[data-zoom]');
+  if (z) {   // actual size, pan with a finger
+    const div = document.createElement('div');
+    div.className = 'zoom';
+    div.innerHTML = `<div class="bar"><span>${esc(z.dataset.label)} · scroll to look around</span><button type="button">Close</button></div><img src="${z.dataset.zoom}" style="margin-top:56px">`;
+    div.querySelector('button').onclick = () => div.remove();
+    document.body.appendChild(div);
+  }
+});
+</script>
+</body>
+</html>
