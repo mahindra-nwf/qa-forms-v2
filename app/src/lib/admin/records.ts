@@ -61,6 +61,9 @@ const attachmentSchema = z.object({
   sha256: z.string().regex(/^[0-9a-f]{64}$/),
   created_at: databaseTimestamp,
   view_url: z.url().nullable(),
+  // scanned pages: the untouched camera photo behind the cropped page
+  original_url: z.url().nullable().optional(),
+  original_file_name: z.string().nullable().optional(),
 });
 
 const workflowSchema = z.object({

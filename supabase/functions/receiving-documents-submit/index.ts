@@ -4,7 +4,8 @@ import { createClient } from "@supabase/supabase-js";
 const BUCKET = "qa-record-attachments";
 const ORGANIZATION_ID = "10000000-0000-0000-0000-000000000001";
 const FACILITY_ID = "10000000-0000-0000-0000-000000000010";
-const MAX_FILES = 10;
+const MAX_PAGES = 10;
+const MAX_FILES = 20;  // each scanned page may carry its raw camera photo
 const MAX_BYTES = 6 * 1024 * 1024;
 const allowedTypes = new Map([
   ["image/jpeg", "jpg"],
@@ -29,6 +30,7 @@ type FinalAttachment = FileDescription & {
   id: string;
   pendingPath: string;
   sha256: string;
+  originalOf?: string;  // set on a raw camera photo: the id of its cropped page in this save
 };
 
 function response(origin: string, body: unknown, status = 200) {
@@ -64,12 +66,18 @@ function validAttachments(
   recordId: string,
 ): attachments is FinalAttachment[] {
   const prefix = `pending/${recordId}/`;
-  return validFiles(attachments) && attachments.every((attachment) => {
-    const item = attachment as FinalAttachment;
-    return uuidPattern.test(item.id) &&
+  if (!validFiles(attachments)) return false;
+  const items = attachments as FinalAttachment[];
+  const pages = new Set(items.filter((item) => item.originalOf === undefined).map((item) => item.id));
+  const rawOf = items.filter((item) => item.originalOf !== undefined).map((item) => item.originalOf);
+  return pages.size >= 1 && pages.size <= MAX_PAGES &&
+    rawOf.every((id) => typeof id === "string" && pages.has(id)) &&
+    new Set(rawOf).size === rawOf.length &&
+    items.every((item) =>
+      uuidPattern.test(item.id) &&
       item.pendingPath.startsWith(prefix) &&
-      /^[0-9a-f]{64}$/.test(item.sha256);
-  });
+      /^[0-9a-f]{64}$/.test(item.sha256)
+    );
 }
 
 Deno.serve(async (request) => {
@@ -133,7 +141,7 @@ Deno.serve(async (request) => {
 
   if (body.action === "start") {
     if (!validFiles(body.files)) {
-      return response(origin, { error: "Add 1–10 supported photos, no larger than 6 MB each." }, 400);
+      return response(origin, { error: "Add 1–10 supported photos, no larger than 6 MB each." }, 400);  // up to 20 files with raw photos
     }
 
     const recordId = crypto.randomUUID();
@@ -225,6 +233,7 @@ Deno.serve(async (request) => {
         content_type: attachment.type,
         byte_size: attachment.size,
         sha256: attachment.sha256,
+        original_of: attachment.originalOf ?? null,
       });
     }
 

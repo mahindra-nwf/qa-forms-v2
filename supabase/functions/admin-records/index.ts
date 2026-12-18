@@ -117,7 +117,7 @@ Deno.serve(async (request) => {
         get(`form_templates?select=id,key,name,code,category,active&organization_id=eq.${ORGANIZATION_ID}&order=name.asc`),
         get(`form_versions?select=id,form_template_id,version,status,definition&organization_id=eq.${ORGANIZATION_ID}&order=version.desc`),
         get(`log_records?select=id,region_id,form_template_id,form_version_id,status,answers,submitted_by_user_id,submitted_by_name,event_at,received_at,source,site&facility_id=eq.${FACILITY_ID}&order=received_at.desc&limit=500`),
-        get(`record_attachments?select=id,log_record_id,field_id,field_path,storage_path,file_name,content_type,byte_size,sha256,created_at&facility_id=eq.${FACILITY_ID}&order=created_at.asc`),
+        get(`record_attachments?select=id,log_record_id,field_id,field_path,storage_path,file_name,content_type,byte_size,sha256,created_at,original_of&facility_id=eq.${FACILITY_ID}&order=created_at.asc`),
         get(`record_workflows?select=id,official_log_record_id,status,created_by_user_id,current_revision_id,created_at,updated_at&facility_id=eq.${FACILITY_ID}&official_log_record_id=not.is.null&order=updated_at.desc&limit=500`),
         get(`facility_memberships?select=user_id&facility_id=eq.${FACILITY_ID}&active=eq.true`),
       ]);
@@ -134,7 +134,7 @@ Deno.serve(async (request) => {
       get(`profiles?select=id,display_name&${profileFilter}`),
     ]);
 
-    const attachments = await Promise.all(attachmentRows.map(async (attachment: Record<string, unknown>) => {
+    const signedRows = await Promise.all(attachmentRows.map(async (attachment: Record<string, unknown>) => {
       const path = String(attachment.storage_path ?? "");
       const encodedPath = path.split("/").map(encodeURIComponent).join("/");
       const signed = await fetch(
@@ -162,6 +162,17 @@ Deno.serve(async (request) => {
         view_url: viewUrl,
       };
     }));
+    // a scanned page's raw camera photo is not a page of its own: hang it on its page as original_url
+    const rawPhotos = new Map(signedRows
+      .filter((row: Record<string, unknown>) => row.original_of)
+      .map((row: Record<string, unknown>) => [String(row.original_of), row]));
+    const attachments = signedRows
+      .filter((row: Record<string, unknown>) => !row.original_of)
+      .map((row: Record<string, unknown>) => {
+        const raw = rawPhotos.get(String(row.id));
+        const { original_of: _, ...page } = row;
+        return raw ? { ...page, original_url: raw.view_url ?? null, original_file_name: raw.file_name ?? null } : page;
+      });
 
     return Response.json(
       {

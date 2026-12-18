@@ -160,6 +160,7 @@
   .doc img { width: 120px; height: 80px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); }
   .doc select { padding: 4px 6px; font-size: 13px; }
   .doc .delrow { justify-self: start; }
+  .doc .doc-raw { font-size: 12px; color: #15803d; }
   .doc-add { display: flex; gap: 8px; flex-wrap: wrap; }
   .doc-add .photo-btn { padding: 6px 12px; min-height: 36px; color: var(--accent); }
   /* big upload boxes (Receiving Documents): two dashed tiles side by side */
@@ -882,7 +883,7 @@ function drawDocs(box) {
   const types = box.dataset.types.split('|');
   box.querySelectorAll('.doc-list img').forEach(img => URL.revokeObjectURL(img.src));
   box.querySelector('.doc-list').innerHTML = box.docs.map((d, i) => `
-    <div class="doc"><img src="${URL.createObjectURL(d.file)}" alt="Document photo ${i + 1}">
+    <div class="doc"><img src="${URL.createObjectURL(d.file)}" alt="Document photo ${i + 1}">${d.raw ? '<small class="doc-raw">Scanned · raw photo kept</small>' : ''}
       ${types[0] ? `<select data-doctype="${i}" aria-label="Document type">${types.map(t => `<option${t === d.type ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}
       <button type="button" class="delrow" data-docremove="${i}">Remove</button></div>`).join('');
 }
@@ -905,9 +906,12 @@ app.addEventListener('click', e => {
   drawDocs(box);
 });
 
-// --- Scan test (see OCR_BASE): camera -> magnet crop + check on this iPad (marker-crop.js) -> Save sends it to the OCR laptop ---
+// --- Scan test (see OCR_BASE): camera -> magnet crop + check on this iPad (marker-crop.js) -> Save adds the cleaned page
+// and the raw camera photo to this form (both upload with the record), and sends a copy to the OCR laptop in the background ---
 let ocrPhoto = null, ocrPage = null, ocrResult = null, ocrReplaces = '', ocrLast = '', ocrCount = 0, ocrGen = 0, ocrRetry = null;
-const ocrCam = (label, cls, redo) => `<label class="${cls}">${label}<input type="file" accept="image/*" capture="environment" hidden data-ocrscan${redo ? ' data-ocrredo' : ''}></label>`;
+let ocrFile = null, ocrBox = null, ocrLastDoc = null, ocrReplaceDoc = null;
+// mode 'redo': retake the page just added (replace it); 'keep': retake this photo, keeping whatever it was replacing
+const ocrCam = (label, cls, mode) => `<label class="${cls}">${label}<input type="file" accept="image/*" capture="environment" hidden data-ocrscan${mode ? ` data-ocr${mode}` : ''}></label>`;
 const ocrBlob = (canvas, q) => new Promise(r => canvas.toBlob(r, 'image/jpeg', q));
 function ocrPanel(html) {
   let p = document.querySelector('.ocr-scan');
@@ -919,7 +923,7 @@ function ocrWait(text) { ocrPanel(`<div class="spin"></div><p class="c"><b>${tex
 function ocrFail(message, retry) {
   ocrRetry = retry;
   ocrPanel(`<div class="banner bad">Something went wrong</div><p>${esc(message)}</p>
-    <div class="bar"><button type="button" class="ghost" data-ocrclose>Close</button>${retry ? '<button type="button" class="primary" data-ocrretry>Try again</button>' : ocrCam('📷 Retake', 'primary')}</div>`);
+    <div class="bar"><button type="button" class="ghost" data-ocrclose>Close</button>${retry ? '<button type="button" class="primary" data-ocrretry>Try again</button>' : ocrCam('📷 Retake', 'primary', 'keep')}</div>`);
 }
 async function ocrPhotoCanvas(file, max = 2560) {  // upright (from the photo's orientation), at most 2560 px
   const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
@@ -927,6 +931,17 @@ async function ocrPhotoCanvas(file, max = 2560) {  // upright (from the photo's 
   c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
   c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
   return c;
+}
+// the raw photo exactly as the camera made it; only a photo the form can't take (over the size limit, odd type) is re-saved as JPEG
+async function ocrRawFile(file, box) {
+  const maxBytes = Number(box.dataset.maxBytes) || 6 * 1024 * 1024;
+  const allowed = new Set(box.dataset.allowedTypes.split('|').filter(Boolean));
+  if (file.size >= 1 && file.size <= maxBytes && allowed.has(file.type)) return new File([file], `raw-${file.name || 'photo.jpg'}`, { type: file.type });
+  for (const [max, q] of [[Infinity, 0.92], [Infinity, 0.85], [4000, 0.85], [3000, 0.85]]) {
+    const blob = await ocrBlob(await ocrPhotoCanvas(file, max), q);
+    if (blob.size <= maxBytes) return new File([blob], 'raw-photo.jpg', { type: 'image/jpeg' });
+  }
+  throw new Error('The raw photo is too large to keep.');
 }
 async function ocrPost(path, fd) {
   let r;
@@ -957,31 +972,53 @@ async function ocrCheck(file) {
     ${notes.length ? `<p class="muted">${esc(notes.join(' '))}</p>` : ''}
     <img src="${URL.createObjectURL(ocrPage || ocrPhoto)}" alt="${ocrPage ? 'Cleaned page' : 'Photo'}">
     <p class="muted c">${ocrPage ? 'This is the cleaned page. Gray = not in the photo.' : 'No page found in this photo.'} Checked on this iPad in ${(res.ms / 1000).toFixed(1)} s.</p>
-    <div class="bar">${ocrCam('📷 Retake', good ? 'ghost' : 'primary')}<button type="button" class="${good ? 'green' : 'ghost'}" data-ocrsave>${good ? '✓ Save' : 'Save anyway'}</button></div>`);
+    <div class="bar">${ocrCam('📷 Retake', good ? 'ghost' : 'primary', 'keep')}<button type="button" class="${good ? 'green' : 'ghost'}" data-ocrsave>${good ? '✓ Save' : 'Save anyway'}</button></div>`);
 }
 async function ocrSave() {
   const gen = ++ocrGen;
-  ocrWait('Saving…');
+  const box = ocrBox;
+  if (!box?.isConnected) { ocrFail('The form was closed. Open Receiving Documents again and rescan.', null); return; }
+  box.docs = box.docs || [];
+  const at = ocrReplaceDoc ? box.docs.indexOf(ocrReplaceDoc) : -1;
+  const maxPages = Number(box.dataset.maxFiles) || 10;
+  if (at < 0 && box.docs.length >= maxPages) { ocrFail(`This form already has ${maxPages} pages. Save it first, then scan the next delivery.`, null); return; }
+  ocrWait('Adding to the form…');
+  let doc;
+  try {
+    const n = at < 0 ? box.docs.length + 1 : at + 1;
+    doc = { file: new File([ocrPage || ocrPhoto], `scan-page-${n}.jpg`, { type: 'image/jpeg' }), type: box.dataset.types.split('|')[0], raw: await ocrRawFile(ocrFile, box) };
+  } catch (e) { if (gen === ocrGen) ocrFail(e.message || String(e), ocrSave); return; }
+  if (gen !== ocrGen) return;
+  if (at < 0) box.docs.push(doc); else box.docs[at] = doc;
+  drawDocs(box);
+  const page = box.docs.indexOf(doc) + 1, pages = box.docs.length;
+  ocrLastDoc = doc; ocrReplaceDoc = null; ocrCount++;
+  ocrPanel(`<div class="banner ok">✓ ${at < 0 ? 'Added' : 'Replaced'} page ${page} of this form</div>
+    <p class="muted">The cleaned page and the raw photo are both kept. Tap <b>Save</b> at the bottom of the form when all ${pages > 1 ? `${pages} pages are` : 'pages are'} in.</p>
+    <p class="muted" data-ocrlaptop>Sending a copy to the scanning laptop…</p>
+    <p>${ocrCam('Retake that one', '', 'redo')}</p>
+    <div class="bar"><button type="button" class="ghost" data-ocrclose>Done</button>${ocrCam('📷 Next page', 'primary')}</div>`);
+  // laptop copy for the OCR reader: best effort, the form keeps the page either way
   const fd = new FormData();
   fd.append('photo', ocrPhoto, 'photo.jpg');
   if (ocrPage) fd.append('page', ocrPage, 'page.jpg');
   fd.append('check', JSON.stringify({ verdict: ocrResult.verdict, reasons: ocrResult.reasons, notes: ocrResult.notes, metrics: ocrResult.metrics, corners: ocrResult.corners, ms: ocrResult.ms }));
   if (ocrReplaces) fd.append('replaces', ocrReplaces);
-  let res;
-  try { res = await ocrPost('/snap/upload', fd); } catch (e) { if (gen === ocrGen) ocrFail(e.message, ocrSave); return; }
-  if (gen !== ocrGen) return;
-  ocrReplaces = ''; ocrLast = res.doc_id; ocrCount++;
-  ocrPanel(`<div class="banner ok">✓ Saved on the laptop (${ocrCount} this session)</div>
-    <p class="muted">The laptop reads it in the background. It is not added to this form.</p>
-    <p>${ocrCam('Retake that one', '', true)}</p>
-    <div class="bar"><button type="button" class="ghost" data-ocrclose>Done</button>${ocrCam('📷 Next page', 'primary')}</div>`);
+  ocrReplaces = ''; ocrLast = '';
+  const line = () => gen === ocrGen ? document.querySelector('[data-ocrlaptop]') : null;
+  ocrPost('/snap/upload', fd)
+    .then(res => { ocrLast = res.doc_id; const l = line(); if (l) l.textContent = 'A copy was also sent to the scanning laptop.'; })
+    .catch(() => { const l = line(); if (l) l.textContent = 'The scanning laptop could not be reached, so it did not get a copy. The form still has the page.'; });
 }
 document.addEventListener('change', e => {
   if (!e.target.matches('[data-ocrscan]')) return;
   const file = e.target.files[0];
   e.target.value = '';  // the same input can take the next photo
   if (!file) return;
-  if (e.target.matches('[data-ocrredo]')) ocrReplaces = ocrLast;
+  if (e.target.matches('[data-ocrredo]')) { ocrReplaces = ocrLast; ocrReplaceDoc = ocrLastDoc; }
+  else if (!e.target.matches('[data-ocrkeep]')) { ocrReplaces = ''; ocrReplaceDoc = null; }
+  ocrBox = e.target.closest('[data-docs]') || ocrBox;  // panel buttons sit outside the form: keep the box of the first scan
+  ocrFile = file;
   ocrCheck(file);
 });
 document.addEventListener('click', e => {
@@ -1091,12 +1128,15 @@ function wireReceivingDocumentsSubmit(form) {
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (button.disabled) return;
-    const files = (documents.docs || []).map(item => item.file);
+    const docs = documents.docs || [];
+    const files = docs.map(item => item.file);
+    // upload order: each page, then its raw camera photo (scanned pages only); raw photos point at their page
+    const parts = docs.flatMap((item, page) => item.raw ? [{ file: item.file, page }, { file: item.raw, rawOf: page }] : [{ file: item.file, page }]);
     const name = uploader.value.trim();
     const maxFiles = Number(documents.dataset.maxFiles) || 10;
     const maxBytes = Number(documents.dataset.maxBytes) || 6 * 1024 * 1024;
     const allowed = new Set(documents.dataset.allowedTypes.split('|').filter(Boolean));
-    const invalid = files.find(file => file.size < 1 || file.size > maxBytes || !allowed.has(file.type));
+    const invalid = parts.map(part => part.file).find(file => file.size < 1 || file.size > maxBytes || !allowed.has(file.type));
     if (!deviceSite) {
       status.textContent = 'Choose the plant (Des Moines or Kent) before saving.';
       status.className = 'sub save-state error';
@@ -1131,13 +1171,13 @@ function wireReceivingDocumentsSubmit(form) {
       if (!pending) {
         const started = await submissionRequest({
           action: 'start',
-          files: files.map(file => ({ name: file.name, type: file.type, size: file.size }))
+          files: parts.map(({ file }) => ({ name: file.name, type: file.type, size: file.size }))
         });
         pending = {
           recordId: started.recordId,
           eventAt,
           site: deviceSite,
-          uploads: started.uploads.map((upload, index) => ({ ...upload, file: files[index], uploaded: false }))
+          uploads: started.uploads.map((upload, index) => ({ ...upload, ...parts[index], uploaded: false }))
         };
       }
 
@@ -1155,13 +1195,15 @@ function wireReceivingDocumentsSubmit(form) {
       }
 
       status.textContent = 'Verifying photos and saving the record…';
+      const pageIds = new Map(pending.uploads.filter(upload => upload.rawOf === undefined).map(upload => [upload.page, upload.id]));
       const attachments = await Promise.all(pending.uploads.map(async upload => ({
         id: upload.id,
         pendingPath: upload.path,
         name: upload.name,
         type: upload.type,
         size: upload.size,
-        sha256: await fileSha256(upload.file)
+        sha256: await fileSha256(upload.file),
+        ...(upload.rawOf === undefined ? {} : { originalOf: pageIds.get(upload.rawOf) })
       })));
       const saved = await submissionRequest({
         action: 'finalize',

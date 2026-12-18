@@ -59,7 +59,8 @@ The MCP route reuses the dashboard's existing server-only bridge and does not ad
 ## Receiving Documents scan (test)
 
 - The scan button runs in the browser: `public/marker-crop.js` loads OpenCV.js 4.10 from `docs.opencv.org` on first use and the page-turning model `public/doc_ori.onnx` from this site. Cropping, turning and checking never send the image anywhere.
-- Save posts the photo, the cleaned page and the check results to the OCR test laptop at `OCR_BASE` (default `https://10.200.5.101:8443`, overridable with `localStorage.ocrBase`). That address only works on the laptop's Wi-Fi and uses a locally issued certificate. Nothing is added to the form.
+- Save adds the cleaned page to the Documents field and keeps the untouched camera file as its raw photo (re-saved as JPEG only when it is over 6 MB or an unsupported type). On submit, `receiving-documents-submit` takes up to 10 pages plus one raw photo per page (20 files); each raw photo carries `originalOf`, stored as `record_attachments.original_of`. `admin-records` returns pages only, each with `original_url` for its raw photo; deleting a page deletes its raw photo. Deploy order: migration `20261217233000`, then both functions, then the frontend and the admin.
+- A copy (photo, cleaned page, check results) also goes to the OCR test laptop at `OCR_BASE` (default `https://10.200.5.101:8443`, overridable with `localStorage.ocrBase`), which only works on the laptop's Wi-Fi and uses a locally issued certificate. A failed copy does not block the worker.
 
 ## Planned OCR worker — not implemented
 

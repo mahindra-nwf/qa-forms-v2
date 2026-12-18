@@ -2,6 +2,18 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-17 — Scanned pages keep the raw camera photo; admin shows the cropped page with "View raw photo"
+
+**Owner request:** When a page is scanned with the auto-crop camera, upload both the raw photo and the processed (cropped) page. The admin page shows only the cropped page, with an option to view the raw photo.
+
+**Change:**
+- iPad (`public/index.html`): Save in the scan panel now adds the cleaned page to the form's document pages, with the untouched camera file kept as its raw photo (re-saved as JPEG only if it is over 6 MB or an unsupported type). "Retake that one" replaces that page; a copy still goes to the scanning laptop in the background, and a failed laptop copy no longer blocks. On submit, each scanned page uploads right after its raw photo's page, and the raw photo carries `originalOf` (the page's attachment id). Pages from Open camera / Upload are unchanged.
+- Database (`supabase/migrations/20261217233000_receiving_documents_raw_photos.sql`): `record_attachments.original_of` (nullable, references the page). `commit_receiving_documents` keeps its signature; it accepts up to 10 pages plus at most one raw photo per page (20 files), rejects a raw photo that does not point at a page of the same save, and counts pages only. `admin_delete_record_attachment` deletes a page together with its raw photo.
+- Save function (`receiving-documents-submit`): up to 20 files; validates the page/raw links; stores `original_of`.
+- Admin (`admin-records` function, `app/src/lib/admin/records.ts`, `app/src/app/admin/[[...path]]/page.tsx`, `app/src/app/admin/photo-records.tsx`): raw photos are not listed as pages; each page carries `original_url`, and the viewer shows a "View raw photo" / "View cropped page" toggle (Open original and Download follow what is shown; the raw download ends in `-raw.jpg`). Grid, page count and zip export use the cropped pages only.
+
+**Verification:** Local database (127.0.0.1:56421 was held by a WSL relay, so tests went through a temporary relay container to the local gateway; removed afterwards): page + raw save stored both with the link, documents count 1, both files byte-identical on download; old flow (1 page, no raw) still saves; raw pointing at an unknown page, two raws for one page, raw pointing at a raw, raw pointing at itself, and 11 pages were all rejected (400); 10 pages + 10 raws saved. Admin delete of one page removed the page and its raw photo (rows and files). Local iPad page in the browser with real magnet photos: scan → Save added page 1 with its raw photo; "Retake that one" replaced page 1; a "Retake suggested" photo saved with "Save anyway" became page 2; form Save uploaded 4 files and stored both raw photos byte-identical to the camera files. Local admin (Next dev): the delivery shows 2 pages; the viewer toggles to the raw photo and back. Admin typecheck, lint, 44 unit tests pass; all 180 pgTAP checks pass (9 new in `supabase/tests/receiving_raw_photos_test.sql`). Not yet deployed.
+
 ## 2026-12-17 — Receiving Documents: auto-crop scan button (test)
 
 **Owner request:** A camera button on Receiving Documents that crops the page by the four ArUco magnets on its corners, turns it upright and checks the photo on the iPad, suggesting a retake when it is not good enough while still letting the worker save. The scanner was built and tested in the OCR project (`E:\ocr`; private repos `receiving-doc-reader` and `doc-scanner-browser`).

@@ -18,7 +18,7 @@ export type PhotoRecord = {
   who: string;
   site: Site;
   href: string;
-  photos: { id: string; thumb: string; full: string; fileName: string }[];
+  photos: { id: string; thumb: string; full: string; fileName: string; original?: string }[];  // original: raw camera photo of a scanned page
 };
 
 // Supabase signed URLs accept ?download=<name> to send the file as an attachment
@@ -215,11 +215,14 @@ function PhotoViewer({ record, page, onPage, onClose, returnTo }: { record: Phot
   const stage = useRef<HTMLDivElement>(null);
   const [view, setView] = useState({ zoom: 1, x: 0, y: 0, rot: 0 });
   const [dragging, setDragging] = useState(false);
+  const [raw, setRaw] = useState(false);  // scanned pages: show the raw camera photo instead of the cropped page
   const drag = useRef<{ x: number; y: number } | null>(null);
   const photo = record.photos[page];
   const last = record.photos.length - 1;
+  const showRaw = raw && !!photo.original;
+  const shown = showRaw ? photo.original! : photo.full;
 
-  const go = useCallback((next: number) => { onPage(Math.max(0, Math.min(last, next))); setView({ zoom: 1, x: 0, y: 0, rot: 0 }); }, [last, onPage]);
+  const go = useCallback((next: number) => { onPage(Math.max(0, Math.min(last, next))); setView({ zoom: 1, x: 0, y: 0, rot: 0 }); setRaw(false); }, [last, onPage]);
 
   // zoom by factor k, keeping the point under (cx, cy) still; defaults to the middle of the photo area
   const zoomBy = useCallback((k: number, cx?: number, cy?: number) => {
@@ -260,7 +263,7 @@ function PhotoViewer({ record, page, onPage, onClose, returnTo }: { record: Phot
   return (
     <div className="photo-viewer" role="dialog" aria-modal="true" aria-label={`Page ${page + 1} of ${record.photos.length}`}>
       <div className="photo-viewer-bar">
-        <span className="photo-viewer-title"><strong>Page {page + 1} of {record.photos.length}</strong><small>{record.when} · {record.who}</small></span>
+        <span className="photo-viewer-title"><strong>Page {page + 1} of {record.photos.length}{showRaw ? " · raw photo" : ""}</strong><small>{record.when} · {record.who}</small></span>
         <span className="photo-viewer-tools">
           <span className="photo-zoom">
             <button type="button" onClick={() => zoomBy(1 / 1.25)} aria-label="Zoom out">−</button>
@@ -268,8 +271,9 @@ function PhotoViewer({ record, page, onPage, onClose, returnTo }: { record: Phot
             <button type="button" onClick={() => zoomBy(1.25)} aria-label="Zoom in">+</button>
           </span>
           <button type="button" onClick={() => setView((current) => ({ ...current, rot: (current.rot + 90) % 360 }))}>Rotate ⟳</button>
-          <a href={photo.full} target="_blank" rel="noreferrer">Open original</a>
-          <a href={downloadUrl(photo.full, fileName(record, page))} rel="noreferrer">Download</a>
+          {photo.original && <button type="button" aria-pressed={showRaw} onClick={() => { setRaw((current) => !current); setView({ zoom: 1, x: 0, y: 0, rot: 0 }); }}>{showRaw ? "View cropped page" : "View raw photo"}</button>}
+          <a href={shown} target="_blank" rel="noreferrer">Open original</a>
+          <a href={downloadUrl(shown, showRaw ? fileName(record, page).replace(/(\.[a-z0-9]+)?$/i, "-raw$1") : fileName(record, page))} rel="noreferrer">Download</a>
           <button type="button" className="danger" onClick={() => runDelete({ recordId: record.id, attachmentId: photo.id }, `Delete page ${page + 1} (${photo.fileName})? This cannot be undone.`, returnTo)}>Delete page…</button>
           <button type="button" onClick={onClose}>Close ✕</button>
         </span>
@@ -285,7 +289,7 @@ function PhotoViewer({ record, page, onPage, onClose, returnTo }: { record: Phot
       >
         {page > 0 && <button type="button" className="photo-nav prev" onClick={() => go(page - 1)} aria-label="Previous page">‹</button>}
         {/* eslint-disable-next-line @next/next/no-img-element -- signed private URLs expire before the image optimizer cache */}
-        <img src={photo.full} alt={`Page ${page + 1}`} draggable={false} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom}) rotate(${view.rot}deg)`, transition: dragging ? "none" : undefined }} />
+        <img src={shown} alt={showRaw ? `Page ${page + 1}, raw photo` : `Page ${page + 1}`} draggable={false} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom}) rotate(${view.rot}deg)`, transition: dragging ? "none" : undefined }} />
         {page < last && <button type="button" className="photo-nav next" onClick={() => go(page + 1)} aria-label="Next page">›</button>}
       </div>
       <div className="photo-strip">

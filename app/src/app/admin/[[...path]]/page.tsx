@@ -115,6 +115,7 @@ export default async function AdminRecordsPage({ params }: PageProps) {
       thumb: previewUrl(attachment.view_url) ?? attachment.view_url!,
       full: attachment.view_url!,
       fileName: attachment.file_name,
+      ...(attachment.original_url ? { original: attachment.original_url } : {}),
     })),
   })) : [];
   return (
