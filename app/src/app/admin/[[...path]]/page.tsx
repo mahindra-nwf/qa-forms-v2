@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { buildAdminHierarchy, loadAdminRecords } from "@/lib/admin/records";
+import { previewUrl } from "@/lib/admin/image-url";
+import { DeleteAttachmentButton, DeleteRecordButton } from "@/app/admin/record-actions";
+import { PhotoRecords, type PhotoRecord } from "@/app/admin/photo-records";
 
 export const instant = false;
 
@@ -98,6 +101,22 @@ export default async function AdminRecordsPage({ params }: PageProps) {
   const region = hierarchy.find((item) => item.code === regionCode);
   const form = region?.forms.find((item) => item.key === formKey);
   const record = form?.records.find((item) => item.id === recordId);
+  // photo logs (every record carries images, e.g. Receiving Documents) get the card grid + viewer
+  const photoLog = !!form && form.records.length > 0 && form.records.every((item) => item.attachments.length > 0);
+  const photoRecords: PhotoRecord[] = photoLog && region && form ? form.records.map((item) => ({
+    id: item.id,
+    eventAt: item.event_at,
+    when: formatDate(item.event_at),
+    who: item.submitted_by_display_name,
+    site: item.site ?? "DES-MOINES",
+    href: `/admin/${region.code}/${form.key}/${item.id}`,
+    photos: item.attachments.filter((attachment) => attachment.view_url).map((attachment) => ({
+      id: attachment.id,
+      thumb: previewUrl(attachment.view_url) ?? attachment.view_url!,
+      full: attachment.view_url!,
+      fileName: attachment.file_name,
+    })),
+  })) : [];
   return (
     <>
       <a className="skip-link" href="#admin-content">Skip to recorded forms</a>
@@ -152,29 +171,55 @@ export default async function AdminRecordsPage({ params }: PageProps) {
           </>
         )}
 
-        {region && form && !record && (
+        {region && form && !record && photoLog && (
+          <>
+            <div className="pagehead">
+              <div><h1>{form.name}</h1><p>Delivery paperwork photographed on the iPad · newest first</p></div>
+            </div>
+            <PhotoRecords records={photoRecords} returnTo={`/admin/${region.code}/${form.key}`} />
+          </>
+        )}
+
+        {region && form && !record && !photoLog && (
           <>
             <div className="pagehead">
               <div><h1>{form.name}</h1><p>{form.code} · newest records first</p></div>
             </div>
             <div className="record-list">
               {form.records.map((item) => (
-                <Link className="record-row" href={`/admin/${region.code}/${form.key}/${item.id}`} key={item.id}>
-                  <span className="folder-icon record"><RecordIcon /></span>
-                  <span className="record-main"><strong>{formatDate(item.event_at)}</strong><small>{item.submitted_by_display_name} · Version {item.version?.version ?? "unknown"}</small></span>
-                  <span className={`status ${item.status}`}>{item.status}</span>
-                </Link>
+                <article className="record-row" key={item.id}>
+                  <Link className="record-row-main" href={`/admin/${region.code}/${form.key}/${item.id}`}>
+                    <span className="folder-icon record"><RecordIcon /></span>
+                    <span className="record-main"><strong>{formatDate(item.event_at)}</strong><small>{item.submitted_by_display_name} · Version {item.version?.version ?? "unknown"}</small></span>
+                  </Link>
+                  {item.attachments.length > 0 && (
+                    <div className="record-row-images" aria-label="Images for this record">
+                      {item.attachments.map((attachment) => (
+                        <div className="record-list-attachment" key={attachment.id}>
+                          {attachment.view_url ? (
+                            <a className="record-list-attachment-preview" href={attachment.view_url} target="_blank" rel="noreferrer" aria-label="Open attached image">
+                              {/* eslint-disable-next-line @next/next/no-img-element -- signed private URLs expire before the image optimizer cache */}
+                              <img src={previewUrl(attachment.view_url) ?? undefined} alt="" loading="lazy" decoding="async" />
+                            </a>
+                            ) : null}
+                          <DeleteAttachmentButton recordId={item.id} attachmentId={attachment.id} fileName={attachment.file_name} returnTo={`/admin/${region.code}/${form.key}`} />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <DeleteRecordButton recordId={item.id} returnTo={`/admin/${region.code}/${form.key}`} />
+                </article>
               ))}
               {!form.records.length && <div className="notice"><h2>No recorded forms yet</h2><p>The folder is ready. New submissions will appear here after the record-saving flow is connected.</p></div>}
             </div>
           </>
         )}
 
-        {record && form && (
+        {region && record && form && (
           <article className="record-view">
             <div className="record-title">
               <div><h1>{form.name}</h1><p>{form.code} · Version {record.version?.version ?? "unknown"}</p></div>
-              <span className={`status ${record.status}`}>{record.status}</span>
+              <div className="record-actions"><DeleteRecordButton recordId={record.id} returnTo={`/admin/${region.code}/${form.key}`} /></div>
             </div>
             <dl className="record-meta">
               <div><dt>Event time</dt><dd>{formatDate(record.event_at)}</dd></div>
@@ -191,9 +236,10 @@ export default async function AdminRecordsPage({ params }: PageProps) {
                   {record.attachments.map((attachment) => <li key={attachment.id}>
                     {attachment.view_url ? <a className="attachment-preview" href={attachment.view_url} target="_blank" rel="noreferrer">
                       {/* eslint-disable-next-line @next/next/no-img-element -- signed private URLs expire before the image optimizer cache */}
-                      <img src={attachment.view_url} alt={`Uploaded document ${attachment.file_name}`} />
+                      <img src={attachment.view_url} alt="Uploaded document" />
                     </a> : <RecordIcon />}
-                    <span><strong>{attachment.file_name}</strong><small>{attachment.field_path} · {attachment.content_type} · {formatBytes(attachment.byte_size)}</small></span>
+                    <span className="attachment-copy"><small>{attachment.field_path} · {attachment.content_type} · {formatBytes(attachment.byte_size)}</small></span>
+                    <DeleteAttachmentButton recordId={record.id} attachmentId={attachment.id} fileName={attachment.file_name} returnTo={`/admin/${region.code}/${form.key}/${record.id}`} />
                   </li>)}
                 </ul>
               ) : <p className="blank">No attachment metadata recorded.</p>}

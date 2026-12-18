@@ -46,6 +46,8 @@ const recordSchema = z.object({
   event_at: databaseTimestamp,
   received_at: databaseTimestamp,
   source: z.enum(["digital", "paper_transcribed"]),
+  // plant the record came from; not stored yet, so older data has none (= Des Moines)
+  site: z.enum(["DES-MOINES", "KENT"]).optional(),
 });
 
 const attachmentSchema = z.object({

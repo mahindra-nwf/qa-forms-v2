@@ -21,6 +21,14 @@ Newest entries first. Every entry records what changed, why, affected files or s
 
 **Verification:** Local database: migration applied; a KENT save stored KENT, a save without the plant stored DES-MOINES, an unknown plant was rejected; all 30 recorded-forms pgTAP checks passed. Local iPad page (port 8082): save without a plant shows the message; short and mismatched codes rejected; lock survives reload; wrong code does not unlock; right code unlocks and relocking works. Hosted: migration `20261216120000_receiving_documents_site` applied with `supabase db push` (dry run first, only this file); `receiving-documents-submit` version 5 is ACTIVE with JWT verification off as before.
 
+## 2026-12-14 — Admin: export photos as a zip
+
+**Owner request:** An "export all" button that downloads all the images as one zip.
+
+**Change:** The Receiving Documents admin toolbar gains "Export all (N) as zip". It exports what the date filter and uploader search show: fetches each full-size photo, builds a stored (uncompressed) zip in the browser, one folder per delivery named by plant time and uploader (e.g. `20261214-1412 Obed/page1.jpg`), and saves `receiving-documents-YYYY-MM-DD.zip`. Shows progress; if a signed link has expired (≈10 min) it asks the user to reload. Files: `app/src/lib/admin/zip.ts` (new, with `zip.test.ts`), `app/src/app/admin/photo-records.tsx`, `app/src/app/globals.css`.
+
+**Verification:** `npm test` 44/44 (CRC-32 and zip structure), tsc and eslint clean. Preview with real records: full export of 59 photos completed; a 4-photo export produced a 10.8 MB zip with the expected folder names and JPEG data. Promoted to production; live page shows the button. The zip was not opened in Windows Explorer.
+
 ## 2026-12-14 — Language switch only on logs with Spanish wording
 
 **Owner report:** The English | Español switch showed on every log, but only Receiving Documents is translated.
@@ -28,6 +36,24 @@ Newest entries first. Every entry records what changed, why, affected files or s
 **Change:** The switch now renders only for logs listed in `SPANISH_LOGS` (currently Receiving Documents) and is removed from the header on home and region pages. Pages without the switch always show English, even when the iPad's saved choice is Spanish; returning to Receiving Documents restores Spanish. File: `public/index.html`.
 
 **Verification:** Local (port 8083): home has no switch; Receiving Documents switches to Spanish (h1 and header); opening Log 025 afterwards shows English with no switch; back on Receiving Documents Spanish returns. No console errors.
+
+## 2026-12-14 — Admin: download photo pages
+
+**Owner request:** The Receiving Documents review page had no download option.
+
+**Change:** The ⋯ menu on each delivery card gains "Download page" / "Download all N pages", and the photo viewer gains a Download button. Files download at full size via Supabase's `?download=<name>` on the signed URL, named by plant time and page (e.g. `receiving-20261214-1412-page1.jpg`). File: `app/src/app/admin/photo-records.tsx`.
+
+**Verification:** tsc and eslint clean, `npm test` 42/42. Preview checked with real records; `curl` confirmed `Content-Disposition: attachment; filename=receiving-…-page1.jpg`. Promoted to production; live page shows the menu items and Pacific-time file names. An actual browser save was not exercised.
+
+## 2026-12-14 — Admin: photo logs as a card grid with a zoomable viewer
+
+**Owner request:** Make reviewing captured Receiving Documents photos easier; owner approved a mock built from the real records.
+
+**Change:** On the admin site, a log whose records all carry images (Receiving Documents) now shows delivery cards in a grid (date, uploader, page count, page thumbnails), a date-range filter and uploader search, and a full-screen viewer (−/100%/+ zoom, scroll-wheel zoom toward the pointer, double-click zoom, drag to pan, rotate, open original, page strip, arrow keys). Delete record moved to a ⋯ menu; Delete page sits in the viewer; both still confirm. Other logs keep the old list. Thumbnail request size raised to 360 × 480. Files: `app/src/app/admin/photo-records.tsx` (new), `app/src/app/admin/[[...path]]/page.tsx`, `app/src/app/admin/record-actions.tsx` (shared `runDelete`), `app/src/app/globals.css`, `app/src/lib/admin/image-url.ts` + test.
+
+**Verification:** `npm test` 42/42, `tsc --noEmit` and eslint on admin files clean. Vercel preview checked against real records (41 cards, viewer opens and zooms, no console errors), then promoted to production; live page shows 41 deliveries · 59 pages. Known gap: the Supabase render endpoint returns full-size images (image transformations not active), so thumbnails are still full photos and load slowly.
+
+**Note:** Built on top of another session's uncommitted admin work (delete buttons, preview URLs) that was already live; deployed from the `app/` working tree, not from a commit.
 
 ## 2026-12-14 — Camera icon on Open camera; English | Español switch
 

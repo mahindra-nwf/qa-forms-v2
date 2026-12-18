@@ -16,7 +16,7 @@ async function sha256(value: string) {
 }
 
 Deno.serve(async (request) => {
-  if (request.method !== "GET") {
+  if (request.method !== "GET" && request.method !== "DELETE") {
     return Response.json({ error: "Method not allowed" }, { status: 405 });
   }
 
@@ -30,6 +30,74 @@ Deno.serve(async (request) => {
   const secretKey = modernKeys.default ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!supabaseUrl || !secretKey) {
     return Response.json({ error: "Backend is not configured" }, { status: 503 });
+  }
+
+  const headers = {
+    apikey: secretKey,
+    Authorization: `Bearer ${secretKey}`,
+    "Content-Type": "application/json",
+  };
+
+  if (request.method === "DELETE") {
+    try {
+      const input = await request.json() as { recordId?: unknown; attachmentId?: unknown };
+      const recordId = typeof input.recordId === "string" ? input.recordId : "";
+      const attachmentId = typeof input.attachmentId === "string" ? input.attachmentId : "";
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      if (!uuid.test(recordId) || (attachmentId && !uuid.test(attachmentId))) {
+        return Response.json({ error: "Invalid delete request" }, { status: 400 });
+      }
+
+      const rpcName = attachmentId
+        ? "admin_delete_record_attachment"
+        : "admin_delete_log_record";
+      const rpcBody = attachmentId
+        ? {
+            p_record_id: recordId,
+            p_attachment_id: attachmentId,
+            p_facility_id: FACILITY_ID,
+            p_organization_id: ORGANIZATION_ID,
+          }
+        : {
+            p_record_id: recordId,
+            p_facility_id: FACILITY_ID,
+            p_organization_id: ORGANIZATION_ID,
+          };
+      const deleted = await fetch(`${supabaseUrl}/rest/v1/rpc/${rpcName}`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(rpcBody),
+      });
+      if (!deleted.ok) {
+        const errorBody = await deleted.text();
+        console.error(`Could not delete ${rpcName}: ${deleted.status} ${errorBody}`);
+        const protectedRecord = errorBody.includes("regulated records cannot be deleted");
+        const missingRecord = errorBody.includes("record not found");
+        return Response.json(
+          { error: protectedRecord ? "This record is protected and cannot be deleted" : missingRecord ? "Record or image was not found" : "Delete failed" },
+          { status: protectedRecord ? 409 : missingRecord ? 404 : 502 },
+        );
+      }
+
+      const rows = await deleted.json() as Array<{ storage_path?: unknown }>;
+      if (attachmentId && !rows.length) return Response.json({ error: "Record or image was not found" }, { status: 404 });
+      const paths = rows.map((row) => row.storage_path).filter((path): path is string => typeof path === "string" && path.length > 0);
+      if (paths.length) {
+        const storageResponse = await fetch(`${supabaseUrl}/storage/v1/object/${ATTACHMENT_BUCKET}`, {
+          method: "DELETE",
+          headers,
+          body: JSON.stringify({ prefixes: paths }),
+        });
+        if (!storageResponse.ok) {
+          console.error(`Could not remove deleted attachment files: ${storageResponse.status} ${await storageResponse.text()}`);
+          return Response.json({ deleted: true, warning: "The database entry was deleted, but the stored image cleanup failed." });
+        }
+      }
+      return Response.json({ deleted: true });
+    } catch (error) {
+      console.error(error);
+      return Response.json({ error: "Delete failed" }, { status: 502 });
+    }
   }
 
   const get = async (path: string) => {
@@ -48,7 +116,7 @@ Deno.serve(async (request) => {
         get(`region_form_assignments?select=region_id,form_template_id,display_order,active&facility_id=eq.${FACILITY_ID}&active=eq.true&order=display_order.asc`),
         get(`form_templates?select=id,key,name,code,category,active&organization_id=eq.${ORGANIZATION_ID}&order=name.asc`),
         get(`form_versions?select=id,form_template_id,version,status,definition&organization_id=eq.${ORGANIZATION_ID}&order=version.desc`),
-        get(`log_records?select=id,region_id,form_template_id,form_version_id,status,answers,submitted_by_user_id,submitted_by_name,event_at,received_at,source&facility_id=eq.${FACILITY_ID}&order=received_at.desc&limit=500`),
+        get(`log_records?select=id,region_id,form_template_id,form_version_id,status,answers,submitted_by_user_id,submitted_by_name,event_at,received_at,source,site&facility_id=eq.${FACILITY_ID}&order=received_at.desc&limit=500`),
         get(`record_attachments?select=id,log_record_id,field_id,field_path,storage_path,file_name,content_type,byte_size,sha256,created_at&facility_id=eq.${FACILITY_ID}&order=created_at.asc`),
         get(`record_workflows?select=id,official_log_record_id,status,created_by_user_id,current_revision_id,created_at,updated_at&facility_id=eq.${FACILITY_ID}&official_log_record_id=not.is.null&order=updated_at.desc&limit=500`),
         get(`facility_memberships?select=user_id&facility_id=eq.${FACILITY_ID}&active=eq.true`),
@@ -74,9 +142,7 @@ Deno.serve(async (request) => {
         {
           method: "POST",
           headers: {
-            apikey: secretKey,
-            Authorization: `Bearer ${secretKey}`,
-            "Content-Type": "application/json",
+            ...headers,
           },
           body: JSON.stringify({ expiresIn: 600 }),
         },
@@ -87,10 +153,13 @@ Deno.serve(async (request) => {
       }
       const signedBody = await signed.json();
       const signedPath = signedBody.signedURL ?? signedBody.signedUrl;
+      const viewUrl = signedPath
+        ? new URL(`/storage/v1${signedPath}`, supabaseUrl).toString()
+        : null;
       return {
         ...attachment,
         storage_path: undefined,
-        view_url: signedPath ? new URL(signedPath, supabaseUrl).toString() : null,
+        view_url: viewUrl,
       };
     }));
 
