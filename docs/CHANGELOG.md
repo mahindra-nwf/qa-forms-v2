@@ -2,6 +2,14 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-18 — Scan test page: one button
+
+**Owner request:** One button on the scan test page.
+
+**Change:** `public/scan-test.html` has a single "📷 Scan a page" button (back camera on the iPad; browsers on a computer open a file picker), doing what the form's scan button does: 3–4 magnets crop by themselves, 0–2 open the corner screen. Choose from Photos and the no-magnet button are gone, and with them `run()`'s `edgesOnly` option in `public/marker-crop.js`, which only that button used. Code in 39a9dc3; this entry and the FEATURE_MAP line follow it.
+
+**Verification:** Both scripts parse (`node --check`). Live page checked in the browser after the deploy: one button, and a 2-magnet, a 3-magnet and a no-magnet photo behave as before.
+
 ## 2026-12-18 — One or two magnets: set the page corners by hand too
 
 **Owner request:** With 1–2 magnets, open the corner screen instead of only suggesting a retake.
