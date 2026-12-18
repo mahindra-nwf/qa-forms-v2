@@ -2,6 +2,14 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-18 — Scan panel: Back to form button
+
+**Owner request:** A back button on the scan screens (seen on the iPad on a "Retake suggested" result).
+
+**Change:** `public/index.html`: every scan screen now has "← Back to form" at the top (Spanish "← Volver al formulario"), staying in view while the panel scrolls. It closes the scan without adding anything to the form, like Cancel; a page already saved stays in the form.
+
+**Verification:** Local static build in the browser: a scan result showed the button; tapping it closed the panel with no page added; in Spanish the button read "← Volver al formulario" and closed the panel the same way.
+
 ## 2026-12-17 — Scanned pages keep the raw camera photo; admin shows the cropped page with "View raw photo"
 
 **Owner request:** When a page is scanned with the auto-crop camera, upload both the raw photo and the processed (cropped) page. The admin page shows only the cropped page, with an option to view the raw photo.

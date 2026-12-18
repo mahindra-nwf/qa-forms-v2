@@ -180,7 +180,10 @@
   /* OCR laptop scan test: full-screen panel with the checked page and Save / Retake */
   .ocr-scan { position: fixed; inset: 0; z-index: 60; background: #f3f4f6; overflow: auto; padding: 16px 16px 120px; font-size: 17px; }
   .ocr-scan .inner { max-width: 620px; margin: 0 auto; }
+  .ocr-scan .top { position: sticky; top: -16px; z-index: 1; display: flex; align-items: center; gap: 12px; margin: -16px 0 12px; padding: 16px 0 4px; background: #f3f4f6; }
+  .ocr-scan .back { font: inherit; font-size: 18px; font-weight: 600; color: #1d4ed8; background: none; border: 0; padding: 10px 6px 10px 0; cursor: pointer; white-space: nowrap; }
   .ocr-scan h2 { font-size: 18px; margin: 4px 0 12px; }
+  .ocr-scan .top h2 { margin: 0; color: #555; }
   .ocr-scan .banner { border-radius: 14px; padding: 12px 16px; margin: 0 0 10px; font-weight: 600; font-size: 19px; }
   .ocr-scan .ok { background: #dcfce7; color: #15803d; } .ocr-scan .bad { background: #fee2e2; color: #b91c1c; } .ocr-scan .warn { background: #fef3c7; color: #92400e; }
   .ocr-scan ul { margin: 4px 0 10px; padding-left: 20px; }
@@ -284,6 +287,7 @@ const ES = {
   'Upload from device': 'Subir desde el dispositivo',
   'Open camera': 'Abrir cámara',
   'Scan with auto-crop camera (test)': 'Escanear con cámara de recorte automático (prueba)',
+  'Back to form': 'Volver al formulario',
   'At least one photo is required.': 'Se requiere al menos una foto.',
   'Submit': 'Enviar',
   'Uploader name': 'Nombre de quien sube',
@@ -916,7 +920,8 @@ const ocrBlob = (canvas, q) => new Promise(r => canvas.toBlob(r, 'image/jpeg', q
 function ocrPanel(html) {
   let p = document.querySelector('.ocr-scan');
   if (!p) { p = document.createElement('div'); p.className = 'ocr-scan'; document.body.appendChild(p); }
-  p.innerHTML = `<div class="inner"><h2>Scan test · magnet crop</h2>${html}</div>`;
+  // Back: close the scan and return to the form; nothing is added (a page already saved stays in the form)
+  p.innerHTML = `<div class="inner"><div class="top"><button type="button" class="back" data-ocrclose>← Back to form</button><h2>Scan test · magnet crop</h2></div>${html}</div>`;
   p.scrollTop = 0;
 }
 function ocrWait(text) { ocrPanel(`<div class="spin"></div><p class="c"><b>${text}</b></p><div class="bar"><button type="button" class="ghost" data-ocrclose>Cancel</button></div>`); }
