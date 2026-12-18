@@ -9,6 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="QA Forms">
 <title>Plant QA Forms</title>
+<script src="marker-crop.js" defer></script>
 <style>
   :root {
     --bg: #eef2f5; --card: #fff; --ink: #14212b; --muted: #5d6b76; --line: #d8e0e6;
@@ -173,6 +174,22 @@
   .cam-icon { width: min(200px, 45%); max-height: 60%; height: auto; }
   form.sheet:has(.doc-add.big) .doc-add.big .upload { min-height: 52px; padding: 8px 20px; font-size: 18px; font-weight: 500; border: 1.5px solid #9fcad6; border-radius: 12px; background: var(--accent-soft); }
   form.sheet:has(.doc-add.big) .doc-add.big .upload:active { background: #cfe6ed; }
+  .doc-add.big .scan-test { display: flex; align-items: center; text-decoration: none; grid-column: 1 / -1; }
+  form.sheet:has(.doc-add.big) .doc-add.big .scan-test { min-height: 44px; font-size: 16px; border-style: dashed; }
+  /* OCR laptop scan test: full-screen panel with the checked page and Save / Retake */
+  .ocr-scan { position: fixed; inset: 0; z-index: 60; background: #f3f4f6; overflow: auto; padding: 16px 16px 120px; font-size: 17px; }
+  .ocr-scan .inner { max-width: 620px; margin: 0 auto; }
+  .ocr-scan h2 { font-size: 18px; margin: 4px 0 12px; }
+  .ocr-scan .banner { border-radius: 14px; padding: 12px 16px; margin: 0 0 10px; font-weight: 600; font-size: 19px; }
+  .ocr-scan .ok { background: #dcfce7; color: #15803d; } .ocr-scan .bad { background: #fee2e2; color: #b91c1c; } .ocr-scan .warn { background: #fef3c7; color: #92400e; }
+  .ocr-scan ul { margin: 4px 0 10px; padding-left: 20px; }
+  .ocr-scan img { width: 100%; max-height: 58vh; object-fit: contain; background: #ddd; border-radius: 12px; display: block; }
+  .ocr-scan .muted { color: #666; font-size: 14px; } .ocr-scan .c { text-align: center; }
+  .ocr-scan .spin { width: 44px; height: 44px; border: 5px solid #c7d2fe; border-top-color: #1d4ed8; border-radius: 50%; animation: ocrspin 1s linear infinite; margin: 30px auto 14px; }
+  @keyframes ocrspin { to { transform: rotate(360deg); } }
+  .ocr-scan .bar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; box-shadow: 0 -2px 10px #0002; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); display: flex; gap: 12px; justify-content: center; }
+  .ocr-scan .bar > * { flex: 1; max-width: 280px; font: inherit; font-size: 20px; font-weight: 600; padding: 18px 10px; border: 0; border-radius: 14px; text-align: center; cursor: pointer; }
+  .ocr-scan .primary { background: #1d4ed8; color: #fff; } .ocr-scan .green { background: #15803d; color: #fff; } .ocr-scan .ghost { background: #e5e7eb; color: #111; }
   /* iPad held sideways: no room to stack, so camera wide on the left, upload narrow on the right */
   @media (orientation: landscape) {
     form.sheet:has(.doc-add.big) .doc-add.big { grid-template-columns: 4fr 1fr; }
@@ -265,6 +282,7 @@ const ES = {
   'Document pages': 'Páginas del documento',
   'Upload from device': 'Subir desde el dispositivo',
   'Open camera': 'Abrir cámara',
+  'Scan with auto-crop camera (test)': 'Escanear con cámara de recorte automático (prueba)',
   'At least one photo is required.': 'Se requiere al menos una foto.',
   'Submit': 'Enviar',
   'Uploader name': 'Nombre de quien sube',
@@ -310,6 +328,11 @@ const ES_PATTERNS = [
 let lang = localStorage.getItem('lang') === 'es' ? 'es' : 'en';
 // logs that have Spanish wording; only these show the switch, every other page stays English
 const SPANISH_LOGS = ['/receiving-documents.json'];
+// Scan test: the "Scan with auto-crop camera" button opens the iPad camera here; the magnet crop and the picture
+// checks run on the iPad (marker-crop.js, a port of the OCR laptop's E:\ocr\pipeline\scan_markers.py). Save sends
+// the photo to the OCR laptop for reading: only on the laptop's Wi-Fi, and the address changes with its network.
+// Saved photos stay on the laptop and are not added to this form. localStorage 'ocrBase' overrides the address.
+const OCR_BASE = localStorage.getItem('ocrBase') || 'https://10.200.5.101:8443';
 const hasSpanish = url => SPANISH_LOGS.some(end => url.endsWith(end));
 const spanishOn = () => lang === 'es' && !!document.querySelector('[data-lang]');
 let wasSpanish = false;
@@ -691,7 +714,8 @@ function input(f, name, preset) {
   if (f.type === 'photos') return `<div class="docs" data-docs data-name="${esc(name)}" data-types="${f.big ? '' : esc((f.docTypes || ['BOL', 'Invoice', 'Packing slip', 'COA', 'Other']).join('|'))}" data-max-files="${f.maxFiles || ''}" data-max-bytes="${f.maxBytes || ''}" data-allowed-types="${esc((f.allowedMimeTypes || []).join('|'))}">
     <div class="doc-list"></div>
     ${f.big ? `<div class="doc-add big"><label class="photo-btn camera"><svg class="cam-icon" viewBox="0 0 64 52" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"><path d="M8 13h12l5-7h14l5 7h12a4 4 0 0 1 4 4v27a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V17a4 4 0 0 1 4-4z"/><rect x="9" y="8" width="7" height="5" rx="1" fill="currentColor" stroke="none"/><circle cx="32" cy="30" r="11"/><circle cx="32" cy="30" r="7" stroke-width="2.5"/><circle cx="12" cy="20" r="1.8" fill="currentColor" stroke="none"/><circle cx="52" cy="20" r="1.8" fill="currentColor" stroke="none"/></svg><span>Open camera</span><input type="file" accept="image/*" capture="environment" hidden data-docadd></label>
-    <label class="photo-btn upload">Upload from device<input type="file" accept="image/*" multiple hidden data-docadd></label></div></div>` : `<div class="doc-add"><label class="photo-btn">Take photo<input type="file" accept="image/*" capture="environment" hidden data-docadd></label>
+    <label class="photo-btn upload">Upload from device<input type="file" accept="image/*" multiple hidden data-docadd></label>
+    <label class="photo-btn upload scan-test">Scan with auto-crop camera (test)<input type="file" accept="image/*" capture="environment" hidden data-ocrscan></label></div></div>` : `<div class="doc-add"><label class="photo-btn">Take photo<input type="file" accept="image/*" capture="environment" hidden data-docadd></label>
     <label class="photo-btn">Choose photo<input type="file" accept="image/*" multiple hidden data-docadd></label></div></div>`}`;
   // One photo taken with the iPad camera (e.g. the label at each label check); taking another replaces it.
   if (f.type === 'photo') return `<span class="photo-cell"><label class="photo-btn"><span>Take photo</span><input type="file" accept="image/*" capture="environment" hidden data-photocell ${n}></label>
@@ -879,6 +903,92 @@ app.addEventListener('click', e => {
   const box = b.closest('[data-docs]');
   box.docs.splice(+b.dataset.docremove, 1);
   drawDocs(box);
+});
+
+// --- Scan test (see OCR_BASE): camera -> magnet crop + check on this iPad (marker-crop.js) -> Save sends it to the OCR laptop ---
+let ocrPhoto = null, ocrPage = null, ocrResult = null, ocrReplaces = '', ocrLast = '', ocrCount = 0, ocrGen = 0, ocrRetry = null;
+const ocrCam = (label, cls, redo) => `<label class="${cls}">${label}<input type="file" accept="image/*" capture="environment" hidden data-ocrscan${redo ? ' data-ocrredo' : ''}></label>`;
+const ocrBlob = (canvas, q) => new Promise(r => canvas.toBlob(r, 'image/jpeg', q));
+function ocrPanel(html) {
+  let p = document.querySelector('.ocr-scan');
+  if (!p) { p = document.createElement('div'); p.className = 'ocr-scan'; document.body.appendChild(p); }
+  p.innerHTML = `<div class="inner"><h2>Scan test · magnet crop</h2>${html}</div>`;
+  p.scrollTop = 0;
+}
+function ocrWait(text) { ocrPanel(`<div class="spin"></div><p class="c"><b>${text}</b></p><div class="bar"><button type="button" class="ghost" data-ocrclose>Cancel</button></div>`); }
+function ocrFail(message, retry) {
+  ocrRetry = retry;
+  ocrPanel(`<div class="banner bad">Something went wrong</div><p>${esc(message)}</p>
+    <div class="bar"><button type="button" class="ghost" data-ocrclose>Close</button>${retry ? '<button type="button" class="primary" data-ocrretry>Try again</button>' : ocrCam('📷 Retake', 'primary')}</div>`);
+}
+async function ocrPhotoCanvas(file, max = 2560) {  // upright (from the photo's orientation), at most 2560 px
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return c;
+}
+async function ocrPost(path, fd) {
+  let r;
+  try { r = await fetch(OCR_BASE + path, { method: 'POST', body: fd, signal: AbortSignal.timeout ? AbortSignal.timeout(45000) : undefined }); }
+  catch { throw new Error(`Can't reach the scanning laptop to save. Be on the same Wi-Fi as the laptop. If this iPad has never opened ${OCR_BASE}/snap, open it once in Safari and accept the certificate warning, then come back.`); }
+  const res = await r.json().catch(() => ({ error: r.statusText }));
+  if (!r.ok || res.error) throw new Error(res.error || r.statusText);
+  return res;
+}
+async function ocrCheck(file) {
+  const gen = ++ocrGen;
+  ocrWait('Checking photo…');
+  try {
+    const canvas = await ocrPhotoCanvas(file);
+    if (!(window.cv && window.cv.Mat)) ocrWait('Loading the scanner (first time only)…');
+    await MarkerCrop.ready();
+    if (gen !== ocrGen) return;
+    await new Promise(r => setTimeout(r, 30));  // let the spinner show
+    ocrResult = MarkerCrop.run(canvas);
+    ocrPhoto = await ocrBlob(canvas, 0.92);
+    ocrPage = ocrResult.page ? await ocrBlob(ocrResult.page, 0.9) : null;
+  } catch (e) { if (gen === ocrGen) ocrFail(e.message || String(e), null); return; }
+  if (gen !== ocrGen) return;  // cancelled
+  const res = ocrResult, good = res.verdict === 'good';
+  const reasons = res.reasons.map(r => r.message), notes = res.notes.map(n => n.message);
+  ocrPanel(`<div class="banner ${good ? (notes.length ? 'warn' : 'ok') : 'bad'}">${good ? '✓ Looks good' : '✗ Retake suggested'}</div>
+    ${reasons.length ? `<ul>${reasons.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
+    ${notes.length ? `<p class="muted">${esc(notes.join(' '))}</p>` : ''}
+    <img src="${URL.createObjectURL(ocrPage || ocrPhoto)}" alt="${ocrPage ? 'Cleaned page' : 'Photo'}">
+    <p class="muted c">${ocrPage ? 'This is the cleaned page. Gray = not in the photo.' : 'No page found in this photo.'} Checked on this iPad in ${(res.ms / 1000).toFixed(1)} s.</p>
+    <div class="bar">${ocrCam('📷 Retake', good ? 'ghost' : 'primary')}<button type="button" class="${good ? 'green' : 'ghost'}" data-ocrsave>${good ? '✓ Save' : 'Save anyway'}</button></div>`);
+}
+async function ocrSave() {
+  const gen = ++ocrGen;
+  ocrWait('Saving…');
+  const fd = new FormData();
+  fd.append('photo', ocrPhoto, 'photo.jpg');
+  if (ocrPage) fd.append('page', ocrPage, 'page.jpg');
+  fd.append('check', JSON.stringify({ verdict: ocrResult.verdict, reasons: ocrResult.reasons, notes: ocrResult.notes, metrics: ocrResult.metrics, corners: ocrResult.corners, ms: ocrResult.ms }));
+  if (ocrReplaces) fd.append('replaces', ocrReplaces);
+  let res;
+  try { res = await ocrPost('/snap/upload', fd); } catch (e) { if (gen === ocrGen) ocrFail(e.message, ocrSave); return; }
+  if (gen !== ocrGen) return;
+  ocrReplaces = ''; ocrLast = res.doc_id; ocrCount++;
+  ocrPanel(`<div class="banner ok">✓ Saved on the laptop (${ocrCount} this session)</div>
+    <p class="muted">The laptop reads it in the background. It is not added to this form.</p>
+    <p>${ocrCam('Retake that one', '', true)}</p>
+    <div class="bar"><button type="button" class="ghost" data-ocrclose>Done</button>${ocrCam('📷 Next page', 'primary')}</div>`);
+}
+document.addEventListener('change', e => {
+  if (!e.target.matches('[data-ocrscan]')) return;
+  const file = e.target.files[0];
+  e.target.value = '';  // the same input can take the next photo
+  if (!file) return;
+  if (e.target.matches('[data-ocrredo]')) ocrReplaces = ocrLast;
+  ocrCheck(file);
+});
+document.addEventListener('click', e => {
+  if (e.target.closest('.scan-test')) MarkerCrop.ready().catch(() => {});  // load the scanner while the camera is open
+  if (e.target.closest('[data-ocrclose]')) { ocrGen++; document.querySelector('.ocr-scan')?.remove(); }
+  else if (e.target.closest('[data-ocrsave]')) ocrSave();
+  else if (e.target.closest('[data-ocrretry]')) ocrRetry?.();
 });
 
 function showCellPhoto(cell, file) {

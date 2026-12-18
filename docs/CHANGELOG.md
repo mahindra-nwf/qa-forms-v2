@@ -2,6 +2,18 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-17 — Receiving Documents: auto-crop scan button (test)
+
+**Owner request:** A camera button on Receiving Documents that crops the page by the four ArUco magnets on its corners, turns it upright and checks the photo on the iPad, suggesting a retake when it is not good enough while still letting the worker save. The scanner was built and tested in the OCR project (`E:\ocr`; private repos `receiving-doc-reader` and `doc-scanner-browser`).
+
+**Change:**
+- `public/marker-crop.js` (new): in-browser scanner on OpenCV.js 4.10, loaded from `docs.opencv.org` on the first scan. Finds ArUco markers 0–3 (DICT_4X4_50): 4 magnets crop the page at any size, 3 magnets infer the fourth corner, 1–2 magnets suggest a retake. With no magnets it finds the page by its edges (port of the laptop's crop), rebuilds one wrong corner from the other three using the A4/Letter shape, and warns when the outline does not look like one sheet. Checks focus, darkness and glare and paints out the magnets.
+- `public/doc_ori.onnx` (new, 6.8 MB): PaddleOCR `PP-LCNet_x1_0_doc_ori` converted to ONNX; turns the cleaned page upright in the browser.
+- `public/index.html`: "Scan with auto-crop camera (test)" opens the iPad camera; a full-screen panel shows the cleaned page with "Looks good" or "Retake suggested" and its reasons, with Retake and Save (Save anyway). Save sends the photo, the cleaned page and the check results to the scanning laptop (`OCR_BASE`, default `https://10.200.5.101:8443`, same Wi-Fi only).
+- `build-static.js`: copies `marker-crop.js` and `doc_ori.onnx` into the build.
+
+**Verification:** Browser scanner against the laptop's Python crop on the owner's photos: magnets found identically and page corners within 1 px on 12 magnet photos; edge crop found/not-found agreed on 54 of 54 sample photos with corners within 8 px on 53; the upright model agreed with PaddleOCR on 215 of 216 turned pages. After each deploy the live `marker-crop.js` and `doc_ori.onnx` were byte-compared with the tested files. The owner tested the button on the iPad. Deployed to `https://nwf-qa-forms.vercel.app` by direct deploys from the working tree (2026-12-16 and 2026-12-17).
+
 ## 2026-12-16 — Plant switch above the language switch
 
 **Owner request:** Show the Plant switch above the English | Español switch on Receiving Documents.

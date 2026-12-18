@@ -56,6 +56,11 @@ This separation prevents backend work from changing the approved interface. Inte
 
 The MCP route reuses the dashboard's existing server-only bridge and does not add anonymous database or Storage policies. Each tool call loads current data and a fresh signed URL with `cache: no-store`. Tool annotations mark every operation read-only, non-destructive, and idempotent. Requests with an `Origin` header are limited to the same deployment origin or local development; normal non-browser MCP clients may omit `Origin`. The route and dashboard are intentionally unauthenticated only during owner-directed MVP testing. Because MCP makes systematic enumeration easier than HTML browsing, authentication must cover both surfaces before broader use.
 
+## Receiving Documents scan (test)
+
+- The scan button runs in the browser: `public/marker-crop.js` loads OpenCV.js 4.10 from `docs.opencv.org` on first use and the page-turning model `public/doc_ori.onnx` from this site. Cropping, turning and checking never send the image anywhere.
+- Save posts the photo, the cleaned page and the check results to the OCR test laptop at `OCR_BASE` (default `https://10.200.5.101:8443`, overridable with `localStorage.ocrBase`). That address only works on the laptop's Wi-Fi and uses a locally issued certificate. Nothing is added to the form.
+
 ## Planned OCR worker — not implemented
 
 `docs/OCR_WORKER_IMPLEMENTATION_PLAN.md` defines a future Receiving Documents pilot in which a Windows laptop polls a narrow authenticated Edge Function, downloads one short-lived private image, verifies it against immutable attachment metadata, runs local OCR, and returns derived text. The proposed worker never receives a Supabase administrator key and accepts no inbound connection. OCR results remain separate from official answers and original evidence. No OCR table, function, worker, credential, admin view, or MCP text tool exists yet.
