@@ -529,7 +529,10 @@
 
   // ---------- one photo ----------
   // opts.edgesOnly: ignore magnets and crop by the page edges (scan-test.html's no-magnet button); the form uses the default
-  // opts.corners: 4 [x, y] in canvas pixels set by hand (corner-edit.js, after a photo with no magnets): crop exactly there
+  // opts.corners: 4 [x, y] in canvas pixels set by hand (corner-edit.js, after a photo with 0-2 magnets): crop exactly there;
+  //   opts.markers: the magnets that photo had (result.magnets), painted out like in a magnet crop
+  // result.askCorners: fewer than 3 usable magnets, so the page asks the worker to set the corners by hand, starting
+  //   from result.corners (magnet centres placed already, metrics.magnet_corners says which)
   function run(canvas, opts = {}) {
     const t0 = performance.now();
     const src = cv.imread(canvas), h = src.rows, w = src.cols;
@@ -538,7 +541,7 @@
     const note = (code, message) => notes.push({ code, message });
     try {
       const found = opts.edgesOnly || opts.corners ? [] : findMarkers(src);
-      if (!opts.corners) metrics.markers_found = found.length;
+      metrics.markers_found = opts.corners ? (opts.markers || []).length : found.length;
       if (opts.edgesOnly) metrics.mode = 'edges only';
       // finishing steps for either crop: picture checks, then upright
       const finish = (cropped, corners) => {
@@ -567,9 +570,10 @@
           retake('no_page', 'The corners are too close together. Put them on the 4 corners of the page.');
           return { verdict: 'retake', reasons, notes, metrics, page: null, corners: null, ms: Math.round(performance.now() - t0) };
         }
-        const a = ptsMat(q), b = ptsMat([[0, 0], [W, 0], [W, H], [0, H]]), M = cv.getPerspectiveTransform(a, b), page = new cv.Mat();
-        cv.warpPerspective(src, page, M, new cv.Size(W, H), cv.INTER_CUBIC);
-        [a, b, M].forEach(m => m.delete());
+        const M = persp(q, [[0, 0], [W, 0], [W, H], [0, H]]), Mm = cv.matFromArray(3, 3, cv.CV_64F, M), page = new cv.Mat();
+        cv.warpPerspective(src, page, Mm, new cv.Size(W, H), cv.INTER_CUBIC);
+        Mm.delete();
+        if (opts.markers && opts.markers.length) paintOut(page, M, opts.markers);
         return finish(page, q);
       }
       // no magnets at all: find the page by its edges, like the laptop does (owner, 2026-12-17)
@@ -580,7 +584,7 @@
         if (!ec.ok) {
           retake('no_page', opts.edgesOnly ? "Couldn't find the page edges. Lay the page flat on a darker surface with all four corners in view."
             : "Couldn't find the page edges. Put the magnets on the corners, or lay the page flat on a darker surface with all four corners in view.");
-          return { verdict: 'retake', reasons, notes, metrics, page: null, corners: null, ms: Math.round(performance.now() - t0) };
+          return { verdict: 'retake', reasons, notes, metrics, page: null, corners: null, askCorners: true, ms: Math.round(performance.now() - t0) };
         }
         const cut = cutSides(ec.corners, w, h);
         if (cut.length) retake('cut_off', `Page is cut off at the ${cut.join(' and ')}. Move back so all four corners are in view.`);
@@ -593,12 +597,25 @@
         const frac = area(ec.corners) / (w * h);
         metrics.page_frac = Math.round(frac * 100) / 100;
         if (frac < MIN_PAGE) retake('too_far', 'Page is too small in the photo. Move closer.');
-        return finish(ec.page, ec.corners);
+        return Object.assign(finish(ec.page, ec.corners), { askCorners: true });
       }
       const frame = pageCorners(found);
       if (!frame) {
-        retake('no_magnets', `Found ${found.length} magnet(s). Keep at least 3 magnets in the photo.`);
-        return { verdict: 'retake', reasons, notes, metrics, page: null, corners: null, ms: Math.round(performance.now() - t0) };
+        // 1-2 magnets (or magnets in a line): the worker sets the corners by hand (owner, 2026-12-18). Starting guess: the
+        // page-edge crop (or 8% in from the photo corners), with each magnet's centre on the corner nearest to it
+        const ec = edgeCrop(src);
+        if (ec.page) ec.page.delete();
+        const guess = ec.ok ? ec.corners.map(p => p.slice()) : [[w * 0.08, h * 0.08], [w * 0.92, h * 0.08], [w * 0.92, h * 0.92], [w * 0.08, h * 0.92]];
+        const taken = [];
+        for (const [, c] of found.slice(0, 4)) {
+          const m = mean(c), free = [0, 1, 2, 3].filter(i => !taken.includes(i));
+          const i = free.reduce((b, j) => dist(guess[j], m) < dist(guess[b], m) ? j : b, free[0]);
+          guess[i] = m; taken.push(i);
+        }
+        Object.assign(metrics, { crop_method: 'needs_corners', magnet_corners: taken });
+        retake('no_magnets', `Found ${found.length} magnet${found.length === 1 ? '' : 's'}. Set the page corners by hand, or keep at least 3 magnets in the photo.`);
+        return { verdict: 'retake', reasons, notes, metrics, page: null, corners: guess.map(p => p.map(Math.round)), magnets: found, askCorners: true,
+          ms: Math.round(performance.now() - t0) };
       }
       const { quad, real, paper } = frame, allReal = real.every(Boolean), pad = allReal ? PAD_4 : PAD_3;
       const { page, M } = warp(src, quad, pad);

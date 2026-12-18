@@ -3,7 +3,9 @@
 // worker drags them onto the real corners and taps "Use these corners". A magnifier above the finger shows the
 // corner at full detail while dragging. Used by public/index.html (scan button) and public/scan-test.html.
 //
-// CornerEditor.open({ image: <canvas>, corners: [[x, y] x4] | null, title, text, extra: html for the button bar })
+// CornerEditor.open({ image: <canvas>, corners: [[x, y] x4] | null, marked: [indexes on a magnet], title, text,
+//                     extra: html for the button bar })
+// Circles in `marked` sit on a magnet and are drawn green until they are moved.
 //   -> Promise: 4 [x, y] in image pixels, or null (Back, or another photo was started)
 // CornerEditor.close() closes it (the promise gets null).
 (function () {
@@ -36,14 +38,14 @@
     c.resolve(result);
   }
 
-  function open({ image, corners, title = 'Set the page corners', text = 'Drag the 4 circles onto the corners of the page.', extra = '' }) {
+  function open({ image, corners, marked = [], title = 'Set the page corners', text = 'Drag the 4 circles onto the corners of the page.', extra = '' }) {
     close(null);
     if (!document.getElementById('ce-style')) {
       const st = document.createElement('style'); st.id = 'ce-style'; st.textContent = CSS; document.head.appendChild(st);
     }
     const W = image.width, H = image.height;
     const start = (corners && corners.length === 4 ? corners : inset(W, H, 0.08)).map(p => [clamp(p[0], 0, W), clamp(p[1], 0, H)]);
-    let pts = start.map(p => p.slice());
+    let pts = start.map(p => p.slice()), onMagnet = new Set(corners && corners.length === 4 ? marked : []);
     const root = document.createElement('div');
     root.className = 'ce';
     root.innerHTML = `<div class="ce-top"><button type="button" class="ce-back" data-ce="back">← Back</button>
@@ -68,8 +70,10 @@
       g.fillStyle = 'rgba(0,0,0,0.5)'; g.fill('evenodd');
       path(); g.lineWidth = 3; g.strokeStyle = '#facc15'; g.stroke();
       q.forEach(([x, y], i) => {
+        const green = onMagnet.has(i);
         g.beginPath(); g.arc(x, y, i === drag ? 19 : 15, 0, 2 * Math.PI);
-        g.fillStyle = 'rgba(250,204,21,0.35)'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#facc15'; g.stroke();
+        g.fillStyle = green ? 'rgba(34,197,94,0.4)' : 'rgba(250,204,21,0.35)'; g.fill();
+        g.lineWidth = 3; g.strokeStyle = green ? '#22c55e' : '#facc15'; g.stroke();
       });
       if (drag >= 0 && finger) loupe(q[drag]);
     };
@@ -106,7 +110,7 @@
       if (best < 0) return;
       e.preventDefault();
       try { cv.setPointerCapture(e.pointerId); } catch (err) { /* moves still arrive on the canvas */ }
-      drag = best; finger = [x, y];
+      drag = best; finger = [x, y]; onMagnet.delete(best);
       grab = [pts[best][0] - (x - ox) / s, pts[best][1] - (y - oy) / s];  // the circle keeps its offset from the finger
       draw();
     });
@@ -125,8 +129,8 @@
       if (!b) return;
       const act = b.dataset.ce;
       if (act === 'back') close(null);
-      else if (act === 'reset') { pts = start.map(p => p.slice()); draw(); }
-      else if (act === 'whole') { pts = inset(W, H, 0); draw(); }
+      else if (act === 'reset') { pts = start.map(p => p.slice()); onMagnet = new Set(corners && corners.length === 4 ? marked : []); draw(); }
+      else if (act === 'whole') { pts = inset(W, H, 0); onMagnet.clear(); draw(); }
       else if (act === 'ok') close(pts.map(p => p.map(Math.round)));
     });
 

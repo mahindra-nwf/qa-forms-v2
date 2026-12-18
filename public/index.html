@@ -915,6 +915,7 @@ app.addEventListener('click', e => {
 // and the raw camera photo to this form (both upload with the record), and sends a copy to the OCR laptop in the background ---
 let ocrPhoto = null, ocrPage = null, ocrResult = null, ocrReplaces = '', ocrLast = '', ocrCount = 0, ocrGen = 0, ocrRetry = null;
 let ocrFile = null, ocrBox = null, ocrLastDoc = null, ocrReplaceDoc = null, ocrCanvas = null;
+let ocrAsk = null;  // fewer than 3 magnets: the scanner's starting corners, the magnets it found, which circles are on them
 // mode 'redo': retake the page just added (replace it); 'keep': retake this photo, keeping whatever it was replacing
 const ocrCam = (label, cls, mode) => `<label class="${cls}">${label}<input type="file" accept="image/*" capture="environment" hidden data-ocrscan${mode ? ` data-ocr${mode}` : ''}></label>`;
 const ocrBlob = (canvas, q) => new Promise(r => canvas.toBlob(r, 'image/jpeg', q));
@@ -984,18 +985,24 @@ async function ocrCheck(file) {
     ocrPhoto = await ocrBlob(canvas, 0.92);
   } catch (e) { if (gen === ocrGen) ocrFail(e.message || String(e), null); return; }
   if (gen !== ocrGen) return;  // cancelled
-  // no magnets: the worker sets the page corners by hand, starting from the scanner's guess (owner, 2026-12-18)
-  if (ocrResult.metrics.markers_found === 0) ocrCorners(gen, ocrResult.corners);
+  // 0-2 magnets: the worker sets the page corners by hand, starting from the scanner's guess with any magnets found
+  // already placed (owner, 2026-12-18); 3-4 magnets crop by themselves
+  const r = ocrResult;
+  ocrAsk = r.askCorners ? { corners: r.corners, magnets: r.magnets || [], n: r.metrics.markers_found || 0, marked: r.metrics.magnet_corners || [] } : null;
+  if (ocrAsk) ocrCorners(gen);
   else ocrShow(gen);
 }
-async function ocrCorners(gen, start) {
-  const corners = await CornerEditor.open({ image: ocrCanvas, corners: start, title: 'No magnets found',
-    text: 'Drag the 4 circles onto the corners of the page.', extra: ocrCam('📷 Retake', '', 'keep') });
+async function ocrCorners(gen) {
+  const a = ocrAsk, again = ocrResult?.metrics?.crop_method === 'manual';  // Adjust corners: start from the ones set
+  const corners = await CornerEditor.open({ image: ocrCanvas, corners: again ? ocrResult.corners : a.corners, marked: again ? [] : a.marked,
+    title: a.n ? `Found ${a.n} magnet${a.n > 1 ? 's' : ''}` : 'No magnets found',
+    text: a.n && !again ? 'Green circles are on the magnets. Drag the yellow ones onto the other page corners.' : 'Drag the 4 circles onto the corners of the page.',
+    extra: ocrCam('📷 Retake', '', 'keep') });
   if (gen !== ocrGen) return;  // a new photo was started, or the scan was closed
   if (corners) {
     ocrWait('Cleaning the page…');
     await new Promise(r => setTimeout(r, 30));
-    try { ocrResult = MarkerCrop.run(ocrCanvas, { corners }); } catch (e) { if (gen === ocrGen) ocrFail(e.message || String(e), null); return; }
+    try { ocrResult = MarkerCrop.run(ocrCanvas, { corners, markers: a.magnets }); } catch (e) { if (gen === ocrGen) ocrFail(e.message || String(e), null); return; }
   }
   ocrShow(gen);
 }
@@ -1004,7 +1011,7 @@ async function ocrShow(gen) {
   catch (e) { if (gen === ocrGen) ocrFail(e.message || String(e), null); return; }
   if (gen !== ocrGen) return;
   const res = ocrResult, good = res.verdict === 'good', m = res.metrics || {};
-  const byHand = m.crop_method === 'manual', canAdjust = byHand || m.markers_found === 0;
+  const byHand = m.crop_method === 'manual', canAdjust = !!ocrAsk;
   const reasons = res.reasons.map(r => r.message), notes = res.notes.map(n => n.message);
   ocrPanel(`<div class="banner ${good ? (notes.length ? 'warn' : 'ok') : 'bad'}">${good ? '✓ Looks good' : '✗ Retake suggested'}</div>
     ${reasons.length ? `<ul>${reasons.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
@@ -1064,7 +1071,7 @@ document.addEventListener('change', e => {
 document.addEventListener('click', e => {
   if (e.target.closest('.scan-test')) MarkerCrop.ready().catch(() => {});  // load the scanner while the camera is open
   if (e.target.closest('[data-ocrclose]')) { ocrGen++; window.CornerEditor?.close(); document.querySelector('.ocr-scan')?.remove(); }
-  else if (e.target.closest('[data-ocradjust]')) ocrCorners(ocrGen, ocrResult?.corners);
+  else if (e.target.closest('[data-ocradjust]') && ocrAsk) ocrCorners(ocrGen);
   else if (e.target.closest('[data-ocrsave]')) ocrSave();
   else if (e.target.closest('[data-ocrretry]')) ocrRetry?.();
 });

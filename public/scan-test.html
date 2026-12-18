@@ -81,13 +81,15 @@ async function test(file, source, edgesOnly) {
     const t1 = performance.now();
     let res = MarkerCrop.run(c, { edgesOnly });
     let t2 = performance.now(), hand = null;
-    // no magnets: set the page corners by hand, starting from the scanner's guess (same as the form)
-    if (res.metrics.markers_found === 0) {
-      const guess = res.corners;
-      const corners = await CornerEditor.open({ image: c, corners: guess, title: 'No magnets found', text: 'Drag the 4 circles onto the corners of the page.' });
+    // 0-2 magnets: set the page corners by hand, starting from the scanner's guess with any magnets placed (same as the form)
+    if (res.askCorners) {
+      const guess = res.corners, n = res.metrics.markers_found || 0, mags = res.magnets || [];
+      const corners = await CornerEditor.open({ image: c, corners: guess, marked: res.metrics.magnet_corners || [],
+        title: n ? `Found ${n} magnet${n > 1 ? 's' : ''}` : 'No magnets found',
+        text: n ? 'Green circles are on the magnets. Drag the yellow ones onto the other page corners.' : 'Drag the 4 circles onto the corners of the page.' });
       if (corners) {
         const t3 = performance.now();
-        res = MarkerCrop.run(c, { corners });
+        res = MarkerCrop.run(c, { corners, markers: mags });
         t2 += performance.now() - t3;
         hand = guess ? Math.round(Math.max(...corners.map((p, i) => Math.hypot(p[0] - guess[i][0], p[1] - guess[i][1])))) : null;
       }
@@ -101,6 +103,7 @@ async function test(file, source, edgesOnly) {
       ['Scanner worked on', `${c.width} × ${c.height} px${c.width < w ? ' (shrunk)' : ' (full size)'}`],
       ['Cleaned page', page ? `${res.page.width} × ${res.page.height} px · ${mb(page.size)}` : 'no page found'],
       ['Crop by', m.crop_method === 'manual' ? `corners set by hand${hand != null ? ` (moved up to ${hand} px from the scanner's guess)` : ' (the scanner had no guess)'}`
+        : m.crop_method === 'needs_corners' ? 'not cropped (fewer than 3 magnets, corners not set)'
         : edgesOnly ? 'page edges only (magnets ignored)' : m.crop_method === 'edges' ? 'page edges (no magnets found)' : 'magnets'],
       ['Magnets found', edgesOnly ? 'not looked for' : (m.markers_found ?? 0)],
       ['Turned upright by', m.rotation != null ? `${m.rotation}°` : '–'],

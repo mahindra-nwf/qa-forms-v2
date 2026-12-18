@@ -2,6 +2,17 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-18 — One or two magnets: set the page corners by hand too
+
+**Owner request:** With 1–2 magnets, open the corner screen instead of only suggesting a retake.
+
+**Change:**
+- `public/marker-crop.js`: with fewer than 3 usable magnets, `run()` returns `askCorners` and a starting guess: the page-edge crop's corners (8% in from the photo corners when it has none), with each magnet's centre put on the corner nearest to it (`metrics.magnet_corners`) and the magnets in `result.magnets`. `run(canvas, { corners, markers })` paints those magnets out of the cleaned page, as a magnet crop does. The 0-magnet result also carries `askCorners`. The retake text for 1–2 magnets is now "Found N magnets. Set the page corners by hand, or keep at least 3 magnets in the photo."
+- `public/corner-edit.js`: `marked` circles (on a magnet) are drawn green until moved.
+- `public/index.html`, `public/scan-test.html`: open the corner screen whenever `askCorners` is set, titled "Found N magnets" ("Green circles are on the magnets. Drag the yellow ones onto the other page corners.") or "No magnets found". ✎ Adjust corners starts from the corners last set. 3–4 magnets are unchanged.
+
+**Verification:** Local build in the browser with the owner's iPad photos. Test page: a 2-magnet photo opened "Found 2 magnets" with green circles on both magnets; after moving the yellow ones, the cut used the set corners, and the corner areas where the magnets were came out paper-coloured (brightness 212) where the same cut without painting them out was dark (76–79). A second 2-magnet photo: Back gave the new retake text. A 3-magnet photo still cropped by itself (1051×1349, no corner screen); a no-magnet photo still opened "No magnets found". Form: the 2-magnet photo opened the screen with 📷 Retake; Use these corners → "cut at the corners you set" with ✎ Adjust corners; Adjust reopened it; Back kept the hand-set crop. Nothing was saved. Not yet tried on an iPad.
+
 ## 2026-12-18 — No magnets: set the page corners by hand
 
 **Owner request:** When no ArUco magnets are found, ask the worker to set the page corners by hand.
