@@ -2,6 +2,14 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-18 — Scan test page: 4K live view removed
+
+**Owner request:** Remove the video live view and keep using the iPadOS camera.
+
+**Change:** `public/scan-test.html` and the `docs/FEATURE_MAP.md` row are back to their state before the live view (commit c27d5b2): the page has Take photo, Choose from Photos and the no-magnet scan, all on the iPadOS camera screen or the photo library. Nothing on the page uses the browser's camera stream now.
+
+**Verification:** The page matches its version before c27d5b2 exactly; no `getUserMedia` left in it.
+
 ## 2026-12-18 — Scan test page: 4K live view
 
 **Owner request:** A 4K live-view button on the scan test page, to compare its quality with the iPadOS camera screen.
