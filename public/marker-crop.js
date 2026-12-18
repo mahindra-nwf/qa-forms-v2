@@ -520,15 +520,17 @@
   const UNTURN = { 90: () => cv.ROTATE_90_COUNTERCLOCKWISE, 180: () => cv.ROTATE_180, 270: () => cv.ROTATE_90_CLOCKWISE };
 
   // ---------- one photo ----------
-  function run(canvas) {
+  // opts.edgesOnly: ignore magnets and crop by the page edges (scan-test.html's no-magnet button); the form uses the default
+  function run(canvas, opts = {}) {
     const t0 = performance.now();
     const src = cv.imread(canvas), h = src.rows, w = src.cols;
     const reasons = [], notes = [], metrics = {};
     const retake = (code, message) => reasons.push({ code, message });
     const note = (code, message) => notes.push({ code, message });
     try {
-      const found = findMarkers(src);
+      const found = opts.edgesOnly ? [] : findMarkers(src);
       metrics.markers_found = found.length;
+      if (opts.edgesOnly) metrics.mode = 'edges only';
       // finishing steps for either crop: picture checks, then upright
       const finish = (cropped, corners) => {
         const { focus, bright } = focusAndBrightness(cropped), gl = glare(cropped);
@@ -553,7 +555,8 @@
         Object.assign(metrics, { crop_method: 'edges', crop_score: ec.score });
         if (ec.rebuilt) metrics.corner_rebuilt = ec.rebuilt;
         if (!ec.ok) {
-          retake('no_page', "Couldn't find the page edges. Put the magnets on the corners, or lay the page flat on a darker surface with all four corners in view.");
+          retake('no_page', opts.edgesOnly ? "Couldn't find the page edges. Lay the page flat on a darker surface with all four corners in view."
+            : "Couldn't find the page edges. Put the magnets on the corners, or lay the page flat on a darker surface with all four corners in view.");
           return { verdict: 'retake', reasons, notes, metrics, page: null, corners: null, ms: Math.round(performance.now() - t0) };
         }
         const cut = cutSides(ec.corners, w, h);

@@ -2,6 +2,17 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-18 — Scanner fix: margin trim read freed memory; no-magnet button on the scan test page
+
+**Owner request:** A button on the scan test page for the best no-magnet version (crop by the page edges).
+
+**Change:**
+- `public/marker-crop.js`: `trimMargins` deleted its Lab image and kept reading the freed memory, while `edgeOffset` created new Mats that reused it. After an edge crop had run on the same page, a following magnet crop could trim an extra side (seen: 1051×1217 instead of 1051×1349, 132 px cut). It now copies the pixels before freeing them, like the other direct reads in the file. This affected the live scan button too (a no-magnet scan followed by a magnet scan).
+- `public/marker-crop.js`: `run(canvas, { edgesOnly: true })` skips the magnets and crops by the page edges (the browser port of the laptop crop with the later fixes: outlines off the photo rejected, one wrong corner rebuilt, sheet-shape warning). The form calls `run(canvas)` and is unchanged.
+- `public/scan-test.html`: "📄 No-magnet scan (page edges only)" uses it; each result says which crop was used.
+
+**Verification:** Local build in the browser. Before the fix, a fresh page with a no-magnet scan then a magnet scan of the same photo gave 1051×1217 (trimmed top, left, right) twice in a row; after the fix the same sequence gives 1051×1349 (trimmed top, left), matching the laptop's `scan_markers.scan` on that photo (1349×1051 before turning, trimmed top and left). Repeated magnet runs give the same result. The no-magnet button ignored the magnets on a magnet photo and reported the stacked sheets as cut off; the normal button still crops by the magnets.
+
 ## 2026-12-18 — Scan test page (saves nothing)
 
 **Owner request:** A dummy web page to test the camera scanning on the iPad.

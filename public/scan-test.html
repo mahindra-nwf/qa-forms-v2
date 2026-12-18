@@ -15,7 +15,7 @@
   main { max-width: 760px; margin: 0 auto; padding: 14px 14px 60px; }
   .pick { display: flex; gap: 12px; margin: 4px 0 14px; }
   .pick label { flex: 1; text-align: center; font-weight: 600; font-size: 19px; padding: 18px 10px; border-radius: 14px; cursor: pointer; }
-  .cam { background: #1d4ed8; color: #fff; } .lib { background: #e5e7eb; }
+  .cam { background: #1d4ed8; color: #fff; } .lib { background: #e5e7eb; } .edge { background: #0f766e; color: #fff; }
   .hint { color: #555; font-size: 14px; margin: -6px 0 14px; }
   .card { background: #fff; border-radius: 14px; padding: 14px; margin: 0 0 16px; box-shadow: 0 1px 4px #0001; }
   .card h2 { font-size: 16px; margin: 0 0 8px; color: #444; font-weight: 600; }
@@ -44,7 +44,10 @@
     <label class="cam">📷 Take photo<input type="file" accept="image/*" capture="environment" hidden data-pick="camera"></label>
     <label class="lib">🖼 Choose from Photos<input type="file" accept="image/*" hidden data-pick="library"></label>
   </div>
-  <p class="hint"><b>Take photo</b> opens the same camera as the form. <b>Choose from Photos</b> lets you pick a picture taken with the Camera app, to compare the two.</p>
+  <div class="pick">
+    <label class="edge">📄 No-magnet scan (page edges only)<input type="file" accept="image/*" capture="environment" hidden data-pick="camera" data-edges></label>
+  </div>
+  <p class="hint"><b>Take photo</b> opens the same camera as the form. <b>Choose from Photos</b> lets you pick a picture taken with the Camera app, to compare the two. <b>No-magnet scan</b> ignores magnets and finds the page by its edges: lay one page on a darker surface with all four corners in view.</p>
   <div id="results"></div>
 </main>
 <script>
@@ -64,10 +67,10 @@ async function photoCanvas(file, max = 4096) {
   return { c, w: bmp.width, h: bmp.height };
 }
 
-async function test(file, source) {
+async function test(file, source, edgesOnly) {
   const id = ++n, card = document.createElement('div');
   card.className = 'card';
-  card.innerHTML = `<h2>Test ${id} · ${source === 'camera' ? 'Take photo' : 'Choose from Photos'}</h2><div class="spin"></div><p style="text-align:center">${cvReady() ? 'Checking…' : 'Loading the scanner (first time only)…'}</p>`;
+  card.innerHTML = `<h2>Test ${id} · ${edgesOnly ? 'No-magnet scan' : source === 'camera' ? 'Take photo' : 'Choose from Photos'}</h2><div class="spin"></div><p style="text-align:center">${cvReady() ? 'Checking…' : 'Loading the scanner (first time only)…'}</p>`;
   $('#results').prepend(card);
   try {
     const t0 = performance.now();
@@ -75,7 +78,7 @@ async function test(file, source) {
     await MarkerCrop.ready();
     await new Promise(r => setTimeout(r, 30));
     const t1 = performance.now();
-    const res = MarkerCrop.run(c);
+    const res = MarkerCrop.run(c, { edgesOnly });
     const t2 = performance.now();
     const page = res.page ? await blob(res.page, 0.9) : null;
     const good = res.verdict === 'good', notes = res.notes.map(x => x.message);
@@ -85,12 +88,13 @@ async function test(file, source) {
       ['Photo from camera', `${w} × ${h} px · ${mb(file.size)} · ${esc(file.type || '?')}`],
       ['Scanner worked on', `${c.width} × ${c.height} px${c.width < w ? ' (shrunk)' : ' (full size)'}`],
       ['Cleaned page', page ? `${res.page.width} × ${res.page.height} px · ${mb(page.size)}` : 'no page found'],
-      ['Magnets found', m.markers_found ?? '–'],
+      ['Crop by', edgesOnly ? 'page edges only (magnets ignored)' : m.crop_method === 'edges' ? 'page edges (no magnets found)' : 'magnets'],
+      ['Magnets found', edgesOnly ? 'not looked for' : (m.markers_found ?? '–')],
       ['Turned upright by', m.rotation != null ? `${m.rotation}°` : '–'],
       ['Check time on this device', `${((t2 - t1) / 1000).toFixed(1)} s (plus ${((t1 - t0) / 1000).toFixed(1)} s to open the photo)`],
-      ...Object.entries(m).filter(([k]) => !['markers_found', 'rotation'].includes(k)).map(([k, v]) => [k.replace(/_/g, ' '), esc(typeof v === 'object' ? JSON.stringify(v) : v)]),
+      ...Object.entries(m).filter(([k]) => !['markers_found', 'rotation', 'mode', 'crop_method'].includes(k)).map(([k, v]) => [k.replace(/_/g, ' '), esc(typeof v === 'object' ? JSON.stringify(v) : v)]),
     ];
-    card.innerHTML = `<h2>Test ${id} · ${source === 'camera' ? 'Take photo' : 'Choose from Photos'} · ${new Date().toLocaleTimeString()}</h2>
+    card.innerHTML = `<h2>Test ${id} · ${edgesOnly ? 'No-magnet scan' : source === 'camera' ? 'Take photo' : 'Choose from Photos'} · ${new Date().toLocaleTimeString()}</h2>
       <div class="banner ${good ? (notes.length ? 'warn' : 'ok') : 'bad'}">${good ? '✓ Looks good' : '✗ Retake suggested'}</div>
       ${res.reasons.length ? `<ul>${res.reasons.map(r => `<li>${esc(r.message)}</li>`).join('')}</ul>` : ''}
       ${notes.length ? `<p style="color:#555;font-size:14px">${esc(notes.join(' '))}</p>` : ''}
@@ -111,7 +115,7 @@ document.addEventListener('change', e => {
   if (!input || !input.files[0]) return;
   const file = input.files[0];
   input.value = '';
-  test(file, input.dataset.pick);
+  test(file, input.dataset.pick, input.hasAttribute('data-edges'));
 });
 document.addEventListener('click', e => {
   if (e.target.closest('[data-pick]') || e.target.closest('.pick label')) window.MarkerCrop?.ready().catch(() => {});  // load while the camera is open
