@@ -7,6 +7,7 @@
 <!-- Sandbox for the Receiving Documents scan button: same scanner (marker-crop.js), same photo handling as
      public/index.html, but nothing is uploaded, saved or sent anywhere. Owner request 2026-12-18. -->
 <script src="marker-crop.js" defer></script>
+<script src="corner-edit.js" defer></script>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font-family: -apple-system, system-ui, Arial, sans-serif; background: #f3f4f6; color: #111; font-size: 17px; }
@@ -78,8 +79,19 @@ async function test(file, source, edgesOnly) {
     await MarkerCrop.ready();
     await new Promise(r => setTimeout(r, 30));
     const t1 = performance.now();
-    const res = MarkerCrop.run(c, { edgesOnly });
-    const t2 = performance.now();
+    let res = MarkerCrop.run(c, { edgesOnly });
+    let t2 = performance.now(), hand = null;
+    // no magnets: set the page corners by hand, starting from the scanner's guess (same as the form)
+    if (res.metrics.markers_found === 0) {
+      const guess = res.corners;
+      const corners = await CornerEditor.open({ image: c, corners: guess, title: 'No magnets found', text: 'Drag the 4 circles onto the corners of the page.' });
+      if (corners) {
+        const t3 = performance.now();
+        res = MarkerCrop.run(c, { corners });
+        t2 += performance.now() - t3;
+        hand = guess ? Math.round(Math.max(...corners.map((p, i) => Math.hypot(p[0] - guess[i][0], p[1] - guess[i][1])))) : null;
+      }
+    }
     const page = res.page ? await blob(res.page, 0.9) : null;
     const good = res.verdict === 'good', notes = res.notes.map(x => x.message);
     const rawUrl = URL.createObjectURL(file), pageUrl = page ? URL.createObjectURL(page) : null;
@@ -88,8 +100,9 @@ async function test(file, source, edgesOnly) {
       ['Photo from camera', `${w} × ${h} px · ${mb(file.size)} · ${esc(file.type || '?')}`],
       ['Scanner worked on', `${c.width} × ${c.height} px${c.width < w ? ' (shrunk)' : ' (full size)'}`],
       ['Cleaned page', page ? `${res.page.width} × ${res.page.height} px · ${mb(page.size)}` : 'no page found'],
-      ['Crop by', edgesOnly ? 'page edges only (magnets ignored)' : m.crop_method === 'edges' ? 'page edges (no magnets found)' : 'magnets'],
-      ['Magnets found', edgesOnly ? 'not looked for' : (m.markers_found ?? '–')],
+      ['Crop by', m.crop_method === 'manual' ? `corners set by hand${hand != null ? ` (moved up to ${hand} px from the scanner's guess)` : ' (the scanner had no guess)'}`
+        : edgesOnly ? 'page edges only (magnets ignored)' : m.crop_method === 'edges' ? 'page edges (no magnets found)' : 'magnets'],
+      ['Magnets found', edgesOnly ? 'not looked for' : (m.markers_found ?? 0)],
       ['Turned upright by', m.rotation != null ? `${m.rotation}°` : '–'],
       ['Check time on this device', `${((t2 - t1) / 1000).toFixed(1)} s (plus ${((t1 - t0) / 1000).toFixed(1)} s to open the photo)`],
       ...Object.entries(m).filter(([k]) => !['markers_found', 'rotation', 'mode', 'crop_method'].includes(k)).map(([k, v]) => [k.replace(/_/g, ' '), esc(typeof v === 'object' ? JSON.stringify(v) : v)]),

@@ -2,6 +2,18 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-18 — No magnets: set the page corners by hand
+
+**Owner request:** When no ArUco magnets are found, ask the worker to set the page corners by hand.
+
+**Change:**
+- `public/corner-edit.js` (new, served by `build-static.js`): a full-screen "No magnets found" screen showing the photo with 4 circles on the page-edge crop's guess (8% in from the photo corners when it has none). The worker drags them onto the page corners; a magnifier beside the finger shows the corner from the full-size photo. Buttons: Reset (back to the guess), Whole photo, ✓ Use these corners, and ← Back (keeps the scanner's own page-edge result).
+- `public/marker-crop.js`: `run(canvas, { corners })` crops exactly at the given corners (ordered by angle around their middle, so two circles dragged past each other still make one sheet), then runs the same picture checks and turns the page upright. `metrics.crop_method` is `manual`.
+- `public/index.html` (scan button): with 0 magnets the corner screen opens before the result, with 📷 Retake on it; the result then says the page was cut at the corners you set and offers ✎ Adjust corners. 1–2 magnets still suggest a retake; 3–4 magnets are unchanged.
+- `public/scan-test.html`: the same, for Take photo, Choose from Photos and the no-magnet button; the result card shows how far the corners were moved from the scanner's guess.
+
+**Verification:** Local build in the browser with real photos. Test page: a no-magnet photo opened the screen on the guess; a drag moved a corner with the magnifier showing the text under it; Use these corners gave a cut at the new corners ("corners set by hand, moved up to 521 px from the scanner's guess"); a 3-magnet photo skipped the screen and cropped by the magnets as before (1051×1349); Back on the no-magnet button gave the page-edge result. Form: the screen opened with 📷 Retake; Use these corners → "cut at the corners you set" with ✎ Adjust corners; Adjust reopened the screen and Back kept the hand-set crop; 📷 Retake from the screen closed it and checked the new photo. Nothing was saved in these tests. Not yet tried on an iPad.
+
 ## 2026-12-18 — Scan test page: 4K live view removed
 
 **Owner request:** Remove the video live view and keep using the iPadOS camera.

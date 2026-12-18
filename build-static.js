@@ -37,6 +37,7 @@ if (!html.includes('const STATIC = false;')) throw new Error('index.html is miss
 write('index.html', html.replace('const STATIC = false;', 'const STATIC = true;'));
 write('form-data.js', fs.readFileSync(path.join(ROOT, 'public', 'form-data.js'), 'utf8'));
 write('marker-crop.js', fs.readFileSync(path.join(ROOT, 'public', 'marker-crop.js'), 'utf8'));  // magnet crop for the scan test
+write('corner-edit.js', fs.readFileSync(path.join(ROOT, 'public', 'corner-edit.js'), 'utf8'));  // drag-the-corners screen (no magnets)
 write('scan-test.html', fs.readFileSync(path.join(ROOT, 'public', 'scan-test.html'), 'utf8'));  // scan sandbox: same scanner, saves nothing
 fs.copyFileSync(path.join(ROOT, 'public', 'doc_ori.onnx'), path.join(OUT, 'doc_ori.onnx'));  // page-turning model for the scan test
 write('.nojekyll', '');

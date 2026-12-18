@@ -324,6 +324,14 @@
     const at = (arr, best) => q[arr.indexOf(best(...arr))];
     return [at(s, Math.min), at(d, Math.min), at(s, Math.max), at(d, Math.max)];
   }
+  // corners set by hand: TL, TR, BR, BL by angle around their middle, so two handles dragged past each other still make
+  // one sheet (order4 can pick the same point twice for a page turned about 45 degrees)
+  function orderAround(q) {
+    const cx = q.reduce((a, p) => a + p[0], 0) / 4, cy = q.reduce((a, p) => a + p[1], 0) / 4;
+    const r = q.slice().sort((a, b) => Math.atan2(a[1] - cy, a[0] - cx) - Math.atan2(b[1] - cy, b[0] - cx));
+    const i = r.reduce((best, p, j) => p[0] + p[1] < r[best][0] + r[best][1] ? j : best, 0);
+    return r.slice(i).concat(r.slice(0, i));
+  }
   function edgeScore(q, imgArea, imgW, imgH) {
     const m = ptsMat(q, cv.CV_32SC2);
     const convex = cv.isContourConvex(m), a = Math.abs(cv.contourArea(m)); m.delete();
@@ -521,6 +529,7 @@
 
   // ---------- one photo ----------
   // opts.edgesOnly: ignore magnets and crop by the page edges (scan-test.html's no-magnet button); the form uses the default
+  // opts.corners: 4 [x, y] in canvas pixels set by hand (corner-edit.js, after a photo with no magnets): crop exactly there
   function run(canvas, opts = {}) {
     const t0 = performance.now();
     const src = cv.imread(canvas), h = src.rows, w = src.cols;
@@ -528,8 +537,8 @@
     const retake = (code, message) => reasons.push({ code, message });
     const note = (code, message) => notes.push({ code, message });
     try {
-      const found = opts.edgesOnly ? [] : findMarkers(src);
-      metrics.markers_found = found.length;
+      const found = opts.edgesOnly || opts.corners ? [] : findMarkers(src);
+      if (!opts.corners) metrics.markers_found = found.length;
       if (opts.edgesOnly) metrics.mode = 'edges only';
       // finishing steps for either crop: picture checks, then upright
       const finish = (cropped, corners) => {
@@ -549,6 +558,20 @@
         return { verdict: reasons.length ? 'retake' : 'good', reasons, notes, metrics, page: out,
           corners: corners.map(p => p.map(Math.round)), ms: Math.round(performance.now() - t0) };
       };
+      // corners set by hand: the worker dragged the 4 corners after a photo with no magnets (owner, 2026-12-18)
+      if (opts.corners) {
+        const q = orderAround(opts.corners.map(([x, y]) => [Math.min(w - 1, Math.max(0, x)), Math.min(h - 1, Math.max(0, y))]));
+        metrics.crop_method = 'manual';
+        const [tl, tr, br, bl] = q, W = Math.trunc(Math.max(dist(tr, tl), dist(br, bl))), H = Math.trunc(Math.max(dist(bl, tl), dist(br, tr)));
+        if (W < 100 || H < 100) {
+          retake('no_page', 'The corners are too close together. Put them on the 4 corners of the page.');
+          return { verdict: 'retake', reasons, notes, metrics, page: null, corners: null, ms: Math.round(performance.now() - t0) };
+        }
+        const a = ptsMat(q), b = ptsMat([[0, 0], [W, 0], [W, H], [0, H]]), M = cv.getPerspectiveTransform(a, b), page = new cv.Mat();
+        cv.warpPerspective(src, page, M, new cv.Size(W, H), cv.INTER_CUBIC);
+        [a, b, M].forEach(m => m.delete());
+        return finish(page, q);
+      }
       // no magnets at all: find the page by its edges, like the laptop does (owner, 2026-12-17)
       if (found.length === 0) {
         const ec = edgeCrop(src);

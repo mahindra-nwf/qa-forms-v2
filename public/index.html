@@ -10,6 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="QA Forms">
 <title>Plant QA Forms</title>
 <script src="marker-crop.js" defer></script>
+<script src="corner-edit.js" defer></script>
 <style>
   :root {
     --bg: #eef2f5; --card: #fff; --ink: #14212b; --muted: #5d6b76; --line: #d8e0e6;
@@ -971,6 +972,7 @@ async function ocrPost(path, fd) {
 }
 async function ocrCheck(file) {
   const gen = ++ocrGen;
+  window.CornerEditor?.close();
   ocrWait('Checking photo…');
   try {
     const canvas = ocrCanvas = await ocrPhotoCanvas(file);
@@ -980,16 +982,36 @@ async function ocrCheck(file) {
     await new Promise(r => setTimeout(r, 30));  // let the spinner show
     ocrResult = MarkerCrop.run(canvas);
     ocrPhoto = await ocrBlob(canvas, 0.92);
-    ocrPage = ocrResult.page ? await ocrBlob(ocrResult.page, 0.9) : null;
   } catch (e) { if (gen === ocrGen) ocrFail(e.message || String(e), null); return; }
   if (gen !== ocrGen) return;  // cancelled
-  const res = ocrResult, good = res.verdict === 'good';
+  // no magnets: the worker sets the page corners by hand, starting from the scanner's guess (owner, 2026-12-18)
+  if (ocrResult.metrics.markers_found === 0) ocrCorners(gen, ocrResult.corners);
+  else ocrShow(gen);
+}
+async function ocrCorners(gen, start) {
+  const corners = await CornerEditor.open({ image: ocrCanvas, corners: start, title: 'No magnets found',
+    text: 'Drag the 4 circles onto the corners of the page.', extra: ocrCam('📷 Retake', '', 'keep') });
+  if (gen !== ocrGen) return;  // a new photo was started, or the scan was closed
+  if (corners) {
+    ocrWait('Cleaning the page…');
+    await new Promise(r => setTimeout(r, 30));
+    try { ocrResult = MarkerCrop.run(ocrCanvas, { corners }); } catch (e) { if (gen === ocrGen) ocrFail(e.message || String(e), null); return; }
+  }
+  ocrShow(gen);
+}
+async function ocrShow(gen) {
+  try { ocrPage = ocrResult.page ? await ocrBlob(ocrResult.page, 0.9) : null; }
+  catch (e) { if (gen === ocrGen) ocrFail(e.message || String(e), null); return; }
+  if (gen !== ocrGen) return;
+  const res = ocrResult, good = res.verdict === 'good', m = res.metrics || {};
+  const byHand = m.crop_method === 'manual', canAdjust = byHand || m.markers_found === 0;
   const reasons = res.reasons.map(r => r.message), notes = res.notes.map(n => n.message);
   ocrPanel(`<div class="banner ${good ? (notes.length ? 'warn' : 'ok') : 'bad'}">${good ? '✓ Looks good' : '✗ Retake suggested'}</div>
     ${reasons.length ? `<ul>${reasons.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
     ${notes.length ? `<p class="muted">${esc(notes.join(' '))}</p>` : ''}
     <img src="${URL.createObjectURL(ocrPage || ocrPhoto)}" alt="${ocrPage ? 'Cleaned page' : 'Photo'}">
-    <p class="muted c">${ocrPage ? 'This is the cleaned page. Gray = not in the photo.' : 'No page found in this photo.'} Checked on this iPad in ${(res.ms / 1000).toFixed(1)} s.</p>
+    <p class="muted c">${ocrPage ? (byHand ? 'This is the cleaned page, cut at the corners you set.' : 'This is the cleaned page. Gray = not in the photo.') : 'No page found in this photo.'} Checked on this iPad in ${(res.ms / 1000).toFixed(1)} s.</p>
+    ${canAdjust ? '<p class="c"><button type="button" class="ghost" data-ocradjust>✎ Adjust corners</button></p>' : ''}
     <div class="bar">${ocrCam('📷 Retake', good ? 'ghost' : 'primary', 'keep')}<button type="button" class="${good ? 'green' : 'ghost'}" data-ocrsave>${good ? '✓ Save' : 'Save anyway'}</button></div>`);
 }
 async function ocrSave() {
@@ -1041,7 +1063,8 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('click', e => {
   if (e.target.closest('.scan-test')) MarkerCrop.ready().catch(() => {});  // load the scanner while the camera is open
-  if (e.target.closest('[data-ocrclose]')) { ocrGen++; document.querySelector('.ocr-scan')?.remove(); }
+  if (e.target.closest('[data-ocrclose]')) { ocrGen++; window.CornerEditor?.close(); document.querySelector('.ocr-scan')?.remove(); }
+  else if (e.target.closest('[data-ocradjust]')) ocrCorners(ocrGen, ocrResult?.corners);
   else if (e.target.closest('[data-ocrsave]')) ocrSave();
   else if (e.target.closest('[data-ocrretry]')) ocrRetry?.();
 });
