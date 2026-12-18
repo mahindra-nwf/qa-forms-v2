@@ -265,7 +265,7 @@
   function trimMargins(page, goneInFrame, padX, padY) {
     const H = page.rows, W = page.cols, rgb = new cv.Mat(), lab8 = new cv.Mat();
     cv.cvtColor(page, rgb, cv.COLOR_RGBA2RGB); cv.cvtColor(rgb, lab8, cv.COLOR_RGB2Lab);
-    const L = lab8.data; [rgb, lab8].forEach(m => m.delete());
+    const L = lab8.data.slice(); [rgb, lab8].forEach(m => m.delete());  // copy first: edgeOffset makes new Mats, which reuse the freed memory
     const ix = Math.trunc(W * EDGE_INSIDE), iy = Math.trunc(H * EDGE_INSIDE), keepX = Math.trunc(W * EDGE_KEEP), keepY = Math.trunc(H * EDGE_KEEP);
     const box = [0, 0, W, H], trimmed = [];
     // strip rows go from inside the frame to the photo edge; px(r, j) = page pixel index
