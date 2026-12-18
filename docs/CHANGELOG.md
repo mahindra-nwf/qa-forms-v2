@@ -2,6 +2,14 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-18 — Scan button keeps full camera detail
+
+**Owner request:** Keep the full detail of the camera photo in the cleaned page.
+
+**Change:** `public/index.html`: the scan button's photo was shrunk to 2560 px before cropping; it now goes into the scanner at full size (up to 4096 px, which covers every iPad camera and stays inside Safari's canvas limit). The cleaned page is saved at JPEG quality 0.9; only a page over the form's 6 MB limit is saved at lower quality, then smaller. `marker-crop.js` was already cutting the page out of the full image it is given (it only detects on small copies), so it is unchanged.
+
+**Verification:** Local static build in the browser with an iPad sample photo (3264×2448): the scanner received the full photo (previously 2560×1920) and returned a 2445×3136 cleaned page of 1.5 MB in 1.5 s on the laptop; the raw photo stayed the untouched 2.1 MB original. The size guard on a worst-case full-size noise page: 4.9 MB at full size under 6 MB, half size under a 2 MB limit, and a clear error under an impossible limit. Not yet measured on the iPad.
+
 ## 2026-12-18 — Scan panel: Back to form button
 
 **Owner request:** A back button on the scan screens (seen on the iPad on a "Retake suggested" result).

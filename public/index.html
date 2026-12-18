@@ -913,7 +913,7 @@ app.addEventListener('click', e => {
 // --- Scan test (see OCR_BASE): camera -> magnet crop + check on this iPad (marker-crop.js) -> Save adds the cleaned page
 // and the raw camera photo to this form (both upload with the record), and sends a copy to the OCR laptop in the background ---
 let ocrPhoto = null, ocrPage = null, ocrResult = null, ocrReplaces = '', ocrLast = '', ocrCount = 0, ocrGen = 0, ocrRetry = null;
-let ocrFile = null, ocrBox = null, ocrLastDoc = null, ocrReplaceDoc = null;
+let ocrFile = null, ocrBox = null, ocrLastDoc = null, ocrReplaceDoc = null, ocrCanvas = null;
 // mode 'redo': retake the page just added (replace it); 'keep': retake this photo, keeping whatever it was replacing
 const ocrCam = (label, cls, mode) => `<label class="${cls}">${label}<input type="file" accept="image/*" capture="environment" hidden data-ocrscan${mode ? ` data-ocr${mode}` : ''}></label>`;
 const ocrBlob = (canvas, q) => new Promise(r => canvas.toBlob(r, 'image/jpeg', q));
@@ -930,12 +930,25 @@ function ocrFail(message, retry) {
   ocrPanel(`<div class="banner bad">Something went wrong</div><p>${esc(message)}</p>
     <div class="bar"><button type="button" class="ghost" data-ocrclose>Close</button>${retry ? '<button type="button" class="primary" data-ocrretry>Try again</button>' : ocrCam('📷 Retake', 'primary', 'keep')}</div>`);
 }
-async function ocrPhotoCanvas(file, max = 2560) {  // upright (from the photo's orientation), at most 2560 px
+// upright (from the photo's orientation), full size: every iPad camera is at most 4032 px, and 4096 keeps
+// Safari under its canvas size limit
+async function ocrPhotoCanvas(file, max = 4096) {
   const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
   const k = Math.min(1, max / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
   c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
   c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
   return c;
+}
+// the cleaned page at full detail; only a page over the form's size limit is saved at lower quality, then smaller
+async function ocrPageFile(canvas, box, name) {
+  const maxBytes = Number(box.dataset.maxBytes) || 6 * 1024 * 1024;
+  for (const [k, q] of [[1, 0.9], [1, 0.82], [0.75, 0.85], [0.5, 0.85]]) {
+    let c = canvas;
+    if (k < 1) { c = document.createElement('canvas'); c.width = Math.round(canvas.width * k); c.height = Math.round(canvas.height * k); c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height); }
+    const blob = await ocrBlob(c, q);
+    if (blob.size <= maxBytes) return new File([blob], name, { type: 'image/jpeg' });
+  }
+  throw new Error('The cleaned page is too large to keep.');
 }
 // the raw photo exactly as the camera made it; only a photo the form can't take (over the size limit, odd type) is re-saved as JPEG
 async function ocrRawFile(file, box) {
@@ -960,7 +973,7 @@ async function ocrCheck(file) {
   const gen = ++ocrGen;
   ocrWait('Checking photo…');
   try {
-    const canvas = await ocrPhotoCanvas(file);
+    const canvas = ocrCanvas = await ocrPhotoCanvas(file);
     if (!(window.cv && window.cv.Mat)) ocrWait('Loading the scanner (first time only)…');
     await MarkerCrop.ready();
     if (gen !== ocrGen) return;
@@ -991,7 +1004,7 @@ async function ocrSave() {
   let doc;
   try {
     const n = at < 0 ? box.docs.length + 1 : at + 1;
-    doc = { file: new File([ocrPage || ocrPhoto], `scan-page-${n}.jpg`, { type: 'image/jpeg' }), type: box.dataset.types.split('|')[0], raw: await ocrRawFile(ocrFile, box) };
+    doc = { file: await ocrPageFile(ocrResult.page || ocrCanvas, box, `scan-page-${n}.jpg`), type: box.dataset.types.split('|')[0], raw: await ocrRawFile(ocrFile, box) };
   } catch (e) { if (gen === ocrGen) ocrFail(e.message || String(e), ocrSave); return; }
   if (gen !== ocrGen) return;
   if (at < 0) box.docs.push(doc); else box.docs[at] = doc;
