@@ -2,3 +2,5 @@
 data/
 .claude/
 _site/
+.vercel
+.env*

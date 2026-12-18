@@ -168,6 +168,11 @@ http.createServer(async (req, res) => {
     if (url.pathname === '/api/plant' && req.method === 'GET') return send(res, 200, plantFolder());
     if (parts[0] === 'api' && parts[1] === 'plant' && parts[2] === 'sheets') { plantFolder(); return sheetRoute(req, res, PLANT, parts[3]); }
 
+    if (req.method === 'GET' && url.pathname === '/form-data.js') {
+      res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end(fs.readFileSync(path.join(ROOT, 'public', 'form-data.js')));
+    }
+
     if (req.method === 'GET' && !url.pathname.startsWith('/api/')) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       // /ipad: development preview of the app inside an iPad 9th gen frame (local only, not in the Pages demo)
