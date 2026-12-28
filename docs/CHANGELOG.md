@@ -2,6 +2,12 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-28 — Receiving Documents: Capture_test button
+
+**Owner request:** A new "Capture_test" button on the live app, to test the OCR laptop's ArUco (magnet) live-camera capture page before going live.
+
+**Change:** `public/index.html` only. Under the Receiving Documents scan button, "Capture_test" opens `${OCR_BASE}/capture` (the laptop's `E:\ocr\capture.html`: live camera, auto-capture when the page with its magnets is in view, quick check, Send) in a new tab. It is a plain link: nothing from the form is sent, and photos taken there are saved on the laptop, not in Supabase. The iPad must be on the laptop's Wi-Fi and have accepted the laptop's certificate once.
+
 ## 2026-12-18 — Scan test page: one button
 
 **Owner request:** One button on the scan test page.
