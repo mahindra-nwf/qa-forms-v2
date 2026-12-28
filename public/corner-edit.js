@@ -52,7 +52,7 @@
         <div><b>${esc(title)}</b><span>${esc(text)}</span></div></div>
       <div class="ce-stage"><canvas></canvas></div>
       <div class="ce-bar">${extra}<button type="button" data-ce="reset">Reset</button>
-        <button type="button" class="ce-ok" data-ce="ok">✓ Use these corners</button></div>`;
+        <button type="button" class="ce-ok" data-ce="ok">Use these corners</button></div>`;
     document.body.appendChild(root);
     const stage = root.querySelector('.ce-stage'), cv = root.querySelector('canvas'), g = cv.getContext('2d');
     let view = null, s = 1, ox = 0, oy = 0, drag = -1, grab = [0, 0], finger = null;

@@ -397,7 +397,7 @@ const hasSpanish = url => SPANISH_LOGS.some(end => url.endsWith(end));
 const spanishOn = () => lang === 'es' && !!document.querySelector('[data-lang]');
 let wasSpanish = false;
 const toSpanish = s => {
-  const m = /^(\s*(?:[←📷✓✗✎] )?)(.*?)(\s*\*?\s*)$/su.exec(s);   // keep a leading icon ("← ", "📷 ") and a trailing " *"
+  const m = /^(\s*(?:[←✓✗] )?)(.*?)(\s*\*?\s*)$/su.exec(s);   // keep a leading "← ", "✓ " or "✗ " and a trailing " *"
   let out = m[2] && ES[m[2]];
   for (const [re, to] of ES_PATTERNS) if (!out && re.test(m[2])) out = m[2].replace(re, to);
   return out ? m[1] + out + m[3] : s;
@@ -984,7 +984,7 @@ function ocrWait(text) { ocrPanel(`<div class="spin"></div><p class="c"><b>${tex
 function ocrFail(message, retry) {
   ocrRetry = retry;
   ocrPanel(`<div class="banner bad">Something went wrong</div><p>${esc(message)}</p>
-    <div class="bar"><button type="button" class="ghost" data-ocrclose>Close</button>${retry ? '<button type="button" class="primary" data-ocrretry>Try again</button>' : ocrCam('📷 Retake', 'primary', 'keep')}</div>`);
+    <div class="bar"><button type="button" class="ghost" data-ocrclose>Close</button>${retry ? '<button type="button" class="primary" data-ocrretry>Try again</button>' : ocrCam('Retake', 'primary', 'keep')}</div>`);
 }
 // upright (from the photo's orientation), full size: every iPad camera is at most 4032 px, and 4096 keeps
 // Safari under its canvas size limit
@@ -1051,7 +1051,7 @@ async function ocrCorners(gen) {
   const corners = await CornerEditor.open({ image: ocrCanvas, corners: again ? ocrResult.corners : a.corners, marked: again ? [] : a.marked,
     title: a.n ? `Found ${a.n} magnet${a.n > 1 ? 's' : ''}` : 'No magnets found',
     text: a.n && !again ? 'Green circles are on the magnets. Drag the yellow ones onto the other page corners.' : 'Drag the 4 circles onto the corners of the page.',
-    extra: ocrCam('📷 Retake', '', 'keep') });
+    extra: ocrCam('Retake', '', 'keep') });
   if (gen !== ocrGen) return;  // a new photo was started, or the scan was closed
   if (corners) {
     ocrWait('Cleaning the page…');
@@ -1072,8 +1072,8 @@ async function ocrShow(gen) {
     ${notes.length ? `<p class="muted">${esc(notes.join(' '))}</p>` : ''}
     <img src="${URL.createObjectURL(ocrPage || ocrPhoto)}" alt="${ocrPage ? 'Cleaned page' : 'Photo'}">
     <p class="muted c">${ocrPage ? (byHand ? 'This is the cleaned page, cut at the corners you set.' : 'This is the cleaned page. Gray = not in the photo.') : 'No page found in this photo.'} Checked on this iPad in ${(res.ms / 1000).toFixed(1)} s.</p>
-    ${canAdjust ? '<p class="c"><button type="button" class="ghost" data-ocradjust>✎ Adjust corners</button></p>' : ''}
-    <div class="bar">${ocrCam('📷 Retake', good ? 'ghost' : 'primary', 'keep')}<button type="button" class="${good ? 'green' : 'ghost'}" data-ocrsave>${good ? '✓ Save' : 'Save anyway'}</button></div>`);
+    ${canAdjust ? '<p class="c"><button type="button" class="ghost" data-ocradjust>Adjust corners</button></p>' : ''}
+    <div class="bar">${ocrCam('Retake', good ? 'ghost' : 'primary', 'keep')}<button type="button" class="${good ? 'green' : 'ghost'}" data-ocrsave>${good ? 'Save' : 'Save anyway'}</button></div>`);
 }
 async function ocrSave() {
   const gen = ++ocrGen;
@@ -1098,7 +1098,7 @@ async function ocrSave() {
     <p class="muted">The cleaned page and the raw photo are both kept. Tap <b>Save</b> at the bottom of the form when all ${pages > 1 ? `${pages} pages are` : 'pages are'} in.</p>
     <p class="muted" data-ocrlaptop>Sending a copy to the scanning laptop…</p>
     <p>${ocrCam('Retake that one', '', 'redo')}</p>
-    <div class="bar"><button type="button" class="ghost" data-ocrclose>Done</button>${ocrCam('📷 Next page', 'primary')}</div>`);
+    <div class="bar"><button type="button" class="ghost" data-ocrclose>Done</button>${ocrCam('Next page', 'primary')}</div>`);
   // laptop copy for the OCR reader: best effort, the form keeps the page either way
   const fd = new FormData();
   fd.append('photo', ocrPhoto, 'photo.jpg');

@@ -2,6 +2,14 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-28 — Scan buttons without emojis
+
+**Owner request:** No camera emojis on the buttons.
+
+**Change:** The scan buttons are plain text: Retake, Next page, Adjust corners, Save, Use these corners (`public/index.html`, `public/corner-edit.js`) and Scan a page (`public/scan-test.html`). The back arrow and the ✓/✗ on the result banner stay.
+
+**Verification:** Built app in the browser with a 2-magnet photo: corner, result and saved screens show no icons on the buttons, in English and Spanish. Nothing was submitted.
+
 ## 2026-12-28 — Scan screens in Spanish; "Whole photo" removed
 
 **Owner request:** After taking a picture with the scan (test) button, remove the "Whole photo" button and have the buttons change to Spanish.
