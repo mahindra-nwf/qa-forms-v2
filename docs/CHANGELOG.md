@@ -2,6 +2,12 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-28 — Receiving Documents: Capture_test button removed
+
+**Owner request:** Remove the Capture_test button.
+
+**Change:** `public/index.html` is back to its version before the button (98ffa21). "Scan with auto-crop camera (test)" is unchanged. The laptop's `/capture` page still exists; nothing in the app links to it.
+
 ## 2026-12-28 — Receiving Documents: Capture_test button
 
 **Owner request:** A new "Capture_test" button on the live app, to test the OCR laptop's ArUco (magnet) live-camera capture page before going live.
