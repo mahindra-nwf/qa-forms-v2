@@ -51,7 +51,7 @@
     root.innerHTML = `<div class="ce-top"><button type="button" class="ce-back" data-ce="back">← Back</button>
         <div><b>${esc(title)}</b><span>${esc(text)}</span></div></div>
       <div class="ce-stage"><canvas></canvas></div>
-      <div class="ce-bar">${extra}<button type="button" data-ce="reset">Reset</button><button type="button" data-ce="whole">Whole photo</button>
+      <div class="ce-bar">${extra}<button type="button" data-ce="reset">Reset</button>
         <button type="button" class="ce-ok" data-ce="ok">✓ Use these corners</button></div>`;
     document.body.appendChild(root);
     const stage = root.querySelector('.ce-stage'), cv = root.querySelector('canvas'), g = cv.getContext('2d');
@@ -130,7 +130,6 @@
       const act = b.dataset.ce;
       if (act === 'back') close(null);
       else if (act === 'reset') { pts = start.map(p => p.slice()); onMagnet = new Set(corners && corners.length === 4 ? marked : []); draw(); }
-      else if (act === 'whole') { pts = inset(W, H, 0); onMagnet.clear(); draw(); }
       else if (act === 'ok') close(pts.map(p => p.map(Math.round)));
     });
 

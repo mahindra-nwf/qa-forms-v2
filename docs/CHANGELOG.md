@@ -2,6 +2,16 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-28 — Scan screens in Spanish; "Whole photo" removed
+
+**Owner request:** After taking a picture with the scan (test) button, remove the "Whole photo" button and have the buttons change to Spanish.
+
+**Change:**
+- `public/corner-edit.js`: the corner screen no longer has "Whole photo" (also gone from the scan test page, which shares it). Back, Retake, Reset and Use these corners stay.
+- `public/index.html`: the Receiving Documents Spanish wording (`ES`, `ES_PATTERNS`) now covers the scan screens: buttons, titles, instructions, retake reasons and the saved screen. They follow the English/Español switch like the rest of the form; `toSpanish` also keeps a leading 📷 ✓ ✗ ✎. The scan test page has no switch and stays English.
+
+**Verification:** Built app in the browser, with a real 4-magnet photo and copies with magnets blanked to 2, 1 and 0: corner, result and saved screens in Spanish, every scanner message translated, and English unchanged after switching back. Nothing was submitted. Not tried on the iPad.
+
 ## 2026-12-28 — Receiving Documents: Capture_test button removed
 
 **Owner request:** Remove the Capture_test button.

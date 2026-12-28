@@ -322,7 +322,50 @@ const ES = {
   'Use JPEG, PNG, HEIC, or HEIF photos no larger than 6 MB each.': 'Use fotos JPEG, PNG, HEIC o HEIF de no más de 6 MB cada una.',
   'Preparing private photo upload…': 'Preparando la subida privada de fotos…',
   'Verifying photos and saving the record…': 'Verificando las fotos y guardando el registro…',
+  // scan screens (corner screen, result, saved)
+  'Back': 'Atrás',
+  'Reset': 'Restablecer',
+  'Use these corners': 'Usar estas esquinas',
+  'Retake': 'Repetir foto',
+  'Retake that one': 'Repetir esa foto',
+  'Adjust corners': 'Ajustar esquinas',
+  'Save anyway': 'Guardar de todos modos',
+  'Next page': 'Página siguiente',
+  'Done': 'Listo',
+  'Try again': 'Intentar de nuevo',
+  'No magnets found': 'No se encontraron imanes',
+  'Drag the 4 circles onto the corners of the page.': 'Arrastre los 4 círculos a las esquinas de la página.',
+  'Green circles are on the magnets. Drag the yellow ones onto the other page corners.': 'Los círculos verdes están sobre los imanes. Arrastre los amarillos a las otras esquinas de la página.',
+  'Scan test · magnet crop': 'Prueba de escaneo · recorte con imanes',
+  'Checking photo…': 'Revisando la foto…',
+  'Loading the scanner (first time only)…': 'Cargando el escáner (solo la primera vez)…',
+  'Cleaning the page…': 'Limpiando la página…',
+  'Adding to the form…': 'Agregando al formulario…',
+  'Something went wrong': 'Algo salió mal',
+  'Looks good': 'Se ve bien',
+  'Retake suggested': 'Se recomienda repetir la foto',
+  'Cleaned page': 'Página limpia',
+  'Photo': 'Foto',
+  'Scanned · raw photo kept': 'Escaneada · foto original guardada',
+  'Photo is too dark. Turn on more light or move out of your own shadow.': 'La foto está muy oscura. Encienda más luz o evite hacer sombra.',
+  'Photo is blurry. Hold still a moment before it captures.': 'La foto está borrosa. No se mueva al tomarla.',
+  'Light glare on the page. Tilt the page or move away from the light.': 'Hay reflejo de luz en la página. Incline la página o aléjese de la luz.',
+  'The page was not turned upright here (the turning model did not load). The laptop will turn it.': 'La página no se enderezó aquí (no se cargó el modelo). La laptop la enderezará.',
+  'The corners are too close together. Put them on the 4 corners of the page.': 'Las esquinas están muy juntas. Póngalas en las 4 esquinas de la página.',
+  "Couldn't find the page edges. Put the magnets on the corners, or lay the page flat on a darker surface with all four corners in view.": 'No se encontraron los bordes de la página. Ponga los imanes en las esquinas, o ponga la página plana sobre una superficie más oscura con las cuatro esquinas a la vista.',
+  'The page edges look wrong: another sheet or the table may be in the crop, or part of the page cut away. Check the cleaned page, and retake with one page on a darker surface if it is not right.': 'Los bordes de la página no se ven bien: puede haber otra hoja o la mesa en el recorte, o faltar parte de la página. Revise la página limpia y, si no está bien, repita la foto con una sola página sobre una superficie más oscura.',
+  'Page is too small in the photo. Move closer.': 'La página se ve muy pequeña en la foto. Acérquese.',
+  'Could not load the scanner (OpenCV). Check the internet connection and try again.': 'No se pudo cargar el escáner (OpenCV). Revise la conexión a internet e intente de nuevo.',
+  'The form was closed. Open Receiving Documents again and rescan.': 'El formulario se cerró. Abra Documentos de recepción otra vez y escanee de nuevo.',
+  'The cleaned page is too large to keep.': 'La página limpia es demasiado grande para guardarla.',
+  'The raw photo is too large to keep.': 'La foto original es demasiado grande para guardarla.',
+  'The cleaned page and the raw photo are both kept. Tap': 'Se conservan la página limpia y la foto original. Toque',
+  'at the bottom of the form when all pages are in.': 'al final del formulario cuando estén todas las páginas.',
+  'Sending a copy to the scanning laptop…': 'Enviando una copia a la laptop de escaneo…',
+  'A copy was also sent to the scanning laptop.': 'También se envió una copia a la laptop de escaneo.',
+  'The scanning laptop could not be reached, so it did not get a copy. The form still has the page.': 'No se pudo conectar con la laptop de escaneo, así que no recibió copia. El formulario sí tiene la página.',
 };
+const ES_SIDES = { left: 'la izquierda', right: 'la derecha', top: 'arriba', bottom: 'abajo' };
 const ES_PATTERNS = [
   [/^Add between 1 and (\d+) document photos\.$/, 'Agregue entre 1 y $1 fotos de documentos.'],
   [/^Uploading photo (\d+) of (\d+)…$/, 'Subiendo foto $1 de $2…'],
@@ -330,6 +373,17 @@ const ES_PATTERNS = [
   [/^Photo (\d+) could not be uploaded\. Tap Retry to continue with the same photos\.$/, 'No se pudo subir la foto $1. Toque Reintentar para continuar con las mismas fotos.'],
   [/^(.+) Tap Retry to continue with the same photos\.$/, '$1 Toque Reintentar para continuar con las mismas fotos.'],
   [/^Document photo (\d+)$/, 'Foto del documento $1'],
+  [/^Found (\d+) magnets?(\. Set the page corners by hand, or keep at least 3 magnets in the photo\.)?$/, (_, n, more) =>
+    `Se ${n === '1' ? 'encontró 1 imán' : `encontraron ${n} imanes`}${more ? '. Marque las esquinas de la página a mano, o deje al menos 3 imanes en la foto.' : ''}`],
+  [/^Page is cut off at the (.+)\. Move back so all four corners are in view\.$/, (_, sides) =>
+    `La página está cortada por ${sides.split(' and ').map(x => ES_SIDES[x] || x).join(' y por ')}. Aléjese para que se vean las cuatro esquinas.`],
+  [/^This is the cleaned page, cut at the corners you set\. Checked on this iPad in (\S+) s\.$/, 'Esta es la página limpia, recortada en las esquinas que usted marcó. Revisada en este iPad en $1 s.'],
+  [/^This is the cleaned page\. Gray = not in the photo\. Checked on this iPad in (\S+) s\.$/, 'Esta es la página limpia. Gris = no está en la foto. Revisada en este iPad en $1 s.'],
+  [/^No page found in this photo\. Checked on this iPad in (\S+) s\.$/, 'No se encontró ninguna página en esta foto. Revisada en este iPad en $1 s.'],
+  [/^Added page (\d+) of this form$/, 'Se agregó la página $1 de este formulario'],
+  [/^Replaced page (\d+) of this form$/, 'Se reemplazó la página $1 de este formulario'],
+  [/^at the bottom of the form when all (\d+) pages are in\.$/, 'al final del formulario cuando estén las $1 páginas.'],
+  [/^This form already has (\d+) pages\. Save it first, then scan the next delivery\.$/, 'Este formulario ya tiene $1 páginas. Guárdelo primero y luego escanee la siguiente entrega.'],
 ];
 let lang = localStorage.getItem('lang') === 'es' ? 'es' : 'en';
 // logs that have Spanish wording; only these show the switch, every other page stays English
@@ -343,7 +397,7 @@ const hasSpanish = url => SPANISH_LOGS.some(end => url.endsWith(end));
 const spanishOn = () => lang === 'es' && !!document.querySelector('[data-lang]');
 let wasSpanish = false;
 const toSpanish = s => {
-  const m = /^(\s*(?:← )?)(.*?)(\s*\*?\s*)$/s.exec(s);   // keep a leading "← " and a trailing " *"
+  const m = /^(\s*(?:[←📷✓✗✎] )?)(.*?)(\s*\*?\s*)$/su.exec(s);   // keep a leading icon ("← ", "📷 ") and a trailing " *"
   let out = m[2] && ES[m[2]];
   for (const [re, to] of ES_PATTERNS) if (!out && re.test(m[2])) out = m[2].replace(re, to);
   return out ? m[1] + out + m[3] : s;
