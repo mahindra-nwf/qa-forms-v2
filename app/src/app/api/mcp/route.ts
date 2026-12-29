@@ -1,5 +1,6 @@
 import { createMcpHandler } from "mcp-handler";
 import { z } from "zod";
+import { loadRecordExtractions } from "@/lib/admin/extractions";
 import { loadAdminRecords } from "@/lib/admin/records";
 import {
   getMcpRecord,
@@ -63,13 +64,17 @@ const mcpHandler = createMcpHandler(
       {
         title: "Get recorded form",
         description:
-          "Read one saved QA form, including its answers, exact form version, history, and image attachment IDs.",
+          "Read one saved QA form, including its answers, machine-extracted document fields and text (when its pages have been read), exact form version, history, and image attachment IDs.",
         inputSchema: z.object({ recordId: databaseId }),
         annotations: readOnlyAnnotations,
       },
       async ({ recordId }) => {
         try {
-          const result = getMcpRecord(await loadAdminRecords(), recordId);
+          const [data, extractions] = await Promise.all([
+            loadAdminRecords(),
+            loadRecordExtractions(recordId),
+          ]);
+          const result = getMcpRecord(data, recordId, extractions);
           return {
             content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
             structuredContent: result,
@@ -109,7 +114,7 @@ const mcpHandler = createMcpHandler(
   {
     serverInfo: { name: "qa-forms-admin", version: "1.0.0" },
     instructions:
-      "Use list_recorded_forms, then get_recorded_form, then read_record_image with the returned record and attachment IDs. All tools are read-only.",
+      "Use list_recorded_forms, then get_recorded_form, then read_record_image with the returned record and attachment IDs. Prefer machineExtracted from get_recorded_form over opening images; it is machine-read, so check the image when needsReview is true or a value matters. All tools are read-only.",
     maxSubscriptions: 0,
   },
 );

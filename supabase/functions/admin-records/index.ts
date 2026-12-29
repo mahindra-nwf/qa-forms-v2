@@ -108,6 +108,26 @@ Deno.serve(async (request) => {
     return response.json();
   };
 
+  // machine-extracted data for one record only: it is too large to send with every record list
+  const extractionsFor = new URL(request.url).searchParams.get("extractionsFor");
+  if (extractionsFor !== null) {
+    if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(extractionsFor)) {
+      return Response.json({ error: "Invalid record" }, { status: 400 });
+    }
+    try {
+      const rows = await get(`attachment_extractions?select=id,record_attachment_id,source_sha256,pipeline,needs_review,result,processed_at,created_at&facility_id=eq.${FACILITY_ID}&log_record_id=eq.${extractionsFor}&order=processed_at.desc,created_at.desc`) as Array<{ record_attachment_id: string }>;
+      // newest run per page; older runs stay stored
+      const seen = new Set<string>();
+      const extractions = rows.filter((row) =>
+        !seen.has(row.record_attachment_id) && seen.add(row.record_attachment_id)
+      );
+      return Response.json({ extractions }, { headers: { "Cache-Control": "no-store" } });
+    } catch (error) {
+      console.error(error);
+      return Response.json({ error: "Could not load extracted information" }, { status: 502 });
+    }
+  }
+
   try {
     // shortcut: return the newest 500 records; add cursor pagination before pilot volume exceeds this.
     const [regions, assignments, templates, versions, records, attachmentRows, workflows, memberships] =

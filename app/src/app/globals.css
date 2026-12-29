@@ -94,6 +94,22 @@ p { margin: 0; }
 .history-card summary::marker { color: var(--accent); }
 .history-card summary span { display: block; }
 .history-card summary small, .evidence-list span, .evidence-list small, .audit-list small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
+.extracted-note { margin: -4px 0 12px; color: var(--muted); font-size: 14px; }
+.extracted-empty { padding: 12px; }
+.extracted-review { flex: none; padding: 3px 9px; color: #7a4b00; background: #fff1d6; border-radius: 999px; font-size: 12px; font-weight: 650; }
+.extracted-body { padding: 12px; border-top: 1px solid var(--line); }
+.extracted-body > p { margin: 0 0 12px; max-width: 75ch; }
+.extracted-body summary { padding: 10px 0 0; justify-content: flex-start; color: var(--accent); }
+.extracted-body pre { max-height: 320px; margin: 8px 0 0; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; }
+.extracted-flags { margin: 0 0 12px; padding: 10px 12px 10px 28px; color: #7a4b00; background: #fff8ea; border-radius: 8px; }
+.extracted-fields { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 12px 18px; }
+.extracted-fields dt { color: var(--muted); font-size: 12px; }
+.extracted-fields dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.extracted-fields small { color: var(--success); white-space: nowrap; }
+.extracted-items { margin-top: 14px; overflow-x: auto; }
+.extracted-items table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.extracted-items th, .extracted-items td { padding: 7px 10px 7px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+.extracted-items th { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .history-meta { margin: 0; padding: 12px; display: grid; gap: 10px; border-top: 1px solid var(--line); }
 .history-meta dt { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
 .history-meta dd { margin: 3px 0 0; }

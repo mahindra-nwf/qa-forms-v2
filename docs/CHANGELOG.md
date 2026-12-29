@@ -2,6 +2,24 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-29 — Extracted information kept on each Receiving Documents record
+
+**Agent:** Claude
+
+**Owner request:** A section in the record details that keeps everything the local document pipeline extracts, so its output is not wasted and documents need not be re-run.
+
+**Change:**
+- Migration `20261229200000_attachment_extractions.sql`: `attachment_extractions` (one immutable row per page per pipeline run; no browser access) and the service-only `store_attachment_extraction`, which accepts Receiving Documents pages only and checks the photo's SHA-256. Admin deletion of a record or image removes its rows.
+- New Edge Function `attachment-extractions`: write-only, with its own key (function secret `EXTRACTION_KEY_SHA256`). The laptop gets no Supabase key.
+- `admin-records`: `GET ?extractionsFor=<record id>` returns the newest result per page. The normal response is unchanged.
+- Admin record page: "Extracted information" section per page (summary, review flags, fields, items, full text), labeled as machine-read.
+- MCP `get_recorded_form` includes `machineExtracted`, so agents can read a document without opening its image.
+- The sender is `tools/push_results.py` in the separate OCR project.
+
+**Verification:** Local only: migration applied; 193 pgTAP checks, database lint, 47 app tests, TypeScript and ESLint pass. End to end on the local stack with 7 real page results on 4 test records: wrong or missing keys and bad input refused, re-sending added no rows, a photo saved on two records reached both, and the page (desktop and 375 px) and MCP showed the results. Test records removed.
+
+**Hosted (owner approved 2026-12-29):** migration applied with `supabase db push` (dry run first, only this file; older hosted migrations carry different timestamps, so it ran from a temporary folder with placeholders for them), `attachment-extractions` and `admin-records` deployed with JWT verification off, and the admin deployed to production. 54 page results on 36 records were uploaded; read back through the live MCP, all 54 equal the pipeline output on the right photo. A read and an unread record page both open. 92 of the 146 stored photos are not read yet; pickup is manual.
+
 ## 2026-12-28 — Receiving Documents: page thumbnails no longer overlap
 
 **Owner report:** iPad photo of two scanned pages overlapping on the form, with their labels running into each other.

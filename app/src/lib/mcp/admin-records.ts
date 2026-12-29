@@ -1,3 +1,4 @@
+import type { RecordExtraction } from "@/lib/admin/extractions";
 import type { AdminRecords } from "@/lib/admin/records";
 
 export const MAX_INLINE_IMAGE_BYTES = 3_000_000;
@@ -83,7 +84,11 @@ export function listMcpRecords(data: AdminRecords, filters: RecordFilters = {}) 
   };
 }
 
-export function getMcpRecord(data: AdminRecords, recordId: string) {
+export function getMcpRecord(
+  data: AdminRecords,
+  recordId: string,
+  extractions: RecordExtraction[] | null = [],
+) {
   const record = data.records.find((item) => item.id === recordId);
   if (!record) throw new Error("Recorded form was not found");
 
@@ -97,6 +102,16 @@ export function getMcpRecord(data: AdminRecords, recordId: string) {
   return {
     ...recordSummary(data, record),
     answers: record.answers,
+    // null = could not be loaded, [] = pages not read yet
+    machineExtracted: extractions?.map((item) => ({
+      attachmentId: item.record_attachment_id,
+      pipeline: item.pipeline,
+      processedAt: item.processed_at,
+      needsReview: item.needs_review,
+      fields: item.result.fields,
+      flags: item.result.flags,
+      text: item.result.ocr_text,
+    })) ?? null,
     version: {
       id: version.id,
       number: version.version,

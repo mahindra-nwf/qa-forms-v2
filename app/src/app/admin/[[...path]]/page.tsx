@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { buildAdminHierarchy, loadAdminRecords } from "@/lib/admin/records";
+import { loadRecordExtractions } from "@/lib/admin/extractions";
 import { previewUrl } from "@/lib/admin/image-url";
 import { DeleteAttachmentButton, DeleteRecordButton } from "@/app/admin/record-actions";
 import { PhotoRecords, type PhotoRecord } from "@/app/admin/photo-records";
+import { ExtractedInfo } from "@/app/admin/extracted-info";
 
 export const instant = false;
 
@@ -101,6 +103,7 @@ export default async function AdminRecordsPage({ params }: PageProps) {
   const region = hierarchy.find((item) => item.code === regionCode);
   const form = region?.forms.find((item) => item.key === formKey);
   const record = form?.records.find((item) => item.id === recordId);
+  const extractions = record?.attachments.length ? await loadRecordExtractions(record.id) : [];
   // photo logs (every record carries images, e.g. Receiving Documents) get the card grid + viewer
   const photoLog = !!form && form.records.length > 0 && form.records.every((item) => item.attachments.length > 0);
   const photoRecords: PhotoRecord[] = photoLog && region && form ? form.records.map((item) => ({
@@ -230,6 +233,7 @@ export default async function AdminRecordsPage({ params }: PageProps) {
               <div><dt>Record ID</dt><dd className="mono">{record.id}</dd></div>
             </dl>
             <RecordedFields definition={record.version?.definition ?? {}} answers={record.answers} />
+            {form.key === "receiving-documents" && <ExtractedInfo attachments={record.attachments} extractions={extractions} formatDate={formatDate} />}
             <section className="record-section">
               <h2>Attachments</h2>
               {record.attachments.length ? (

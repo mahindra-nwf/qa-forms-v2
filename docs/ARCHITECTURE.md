@@ -62,6 +62,12 @@ The MCP route reuses the dashboard's existing server-only bridge and does not ad
 - Save adds the cleaned page to the Documents field and keeps the untouched camera file as its raw photo (re-saved as JPEG only when it is over 6 MB or an unsupported type). On submit, `receiving-documents-submit` takes up to 10 pages plus one raw photo per page (20 files); each raw photo carries `originalOf`, stored as `record_attachments.original_of`. `admin-records` returns pages only, each with `original_url` for its raw photo; deleting a page deletes its raw photo. Deployed 2026-12-18; a later change to this path deploys in the same order: migration, then both functions, then the frontend and the admin.
 - A copy (photo, cleaned page, check results) also goes to the OCR test laptop at `OCR_BASE` (default `https://10.200.5.101:8443`, overridable with `localStorage.ocrBase`), which only works on the laptop's Wi-Fi and uses a locally issued certificate. A failed copy does not block the worker.
 
+## Extracted information path
+
+`OCR laptop → attachment-extractions Edge Function (own key, write-only) → store_attachment_extraction (SHA-256 must match) → attachment_extractions → admin-records ?extractionsFor= → record page and MCP get_recorded_form`
+
+Results are derived data and never change records, attachments or stored images. They are loaded per record, not with the record list. If they cannot be loaded, the record still opens and says so.
+
 ## Planned OCR worker — not implemented
 
 `docs/OCR_WORKER_IMPLEMENTATION_PLAN.md` defines a future Receiving Documents pilot in which a Windows laptop polls a narrow authenticated Edge Function, downloads one short-lived private image, verifies it against immutable attachment metadata, runs local OCR, and returns derived text. The proposed worker never receives a Supabase administrator key and accepts no inbound connection. OCR results remain separate from official answers and original evidence. No OCR table, function, worker, credential, admin view, or MCP text tool exists yet.

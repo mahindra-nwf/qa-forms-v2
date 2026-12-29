@@ -6,6 +6,8 @@
 **System of record:** Hosted Supabase project `qa-forms` (`fhmcntcvvcwxmikipjgu`)  
 **Last updated:** 2026-12-03
 
+**Update 2026-12-29:** result storage and admin/MCP display now exist in a simpler form (`attachment_extractions`, see `docs/ARCHITECTURE.md`), including field extraction by a local vision model at the owner's request. The job queue, automatic pickup and always-on worker below are still not built.
+
 ## Instructions to the builder
 
 This document is the implementation handoff. Before changing code, read `CLAUDE.md`, `docs/FEATURE_MAP.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/BUILD_PLAN.md`, and the newest entries in `docs/CHANGELOG.md`.
