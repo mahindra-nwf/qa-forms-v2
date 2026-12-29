@@ -2,6 +2,14 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-28 — Corner screen: Retake and Done only
+
+**Owner request:** Rename "Use these corners" to "Done", remove Reset, keep Retake.
+
+**Change:** `public/corner-edit.js`: the button bar is Retake (in the form) and Done ("Listo" in Spanish); Back stays at the top. Text on this screen can no longer be selected, because dragging on the iPad was highlighting the instructions. The two unused Spanish entries are gone from `public/index.html`.
+
+**Verification:** Built app in the browser at iPad size with a no-magnet photo: dragging a corner, Done, Adjust corners and the Spanish labels work, and dragging over the text selects nothing. Nothing was submitted. Not tried on the iPad.
+
 ## 2026-12-28 — Scan buttons without emojis
 
 **Owner request:** No camera emojis on the buttons.

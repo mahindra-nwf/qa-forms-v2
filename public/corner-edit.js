@@ -1,6 +1,6 @@
 // Drag-the-corners screen, for a photo where no magnets were found (owner request 2026-12-18): the photo is shown
 // with 4 circles on the scanner's own guess of the page corners (or near the photo corners when it has none); the
-// worker drags them onto the real corners and taps "Use these corners". A magnifier above the finger shows the
+// worker drags them onto the real corners and taps "Done". A magnifier above the finger shows the
 // corner at full detail while dragging. Used by public/index.html (scan button) and public/scan-test.html.
 //
 // CornerEditor.open({ image: <canvas>, corners: [[x, y] x4] | null, marked: [indexes on a magnet], title, text,
@@ -15,6 +15,7 @@
   const LOUPE = 62, ZOOM = 2.5;
   const CSS = `
   .ce { position: fixed; inset: 0; z-index: 10000; background: #111; color: #fff; display: flex; flex-direction: column;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;  /* a drag must not select the text */
     font-family: -apple-system, system-ui, Arial, sans-serif; }
   .ce-top { display: flex; gap: 12px; align-items: center; padding: calc(10px + env(safe-area-inset-top)) 14px 10px; background: #000; }
   .ce-top b { display: block; font-size: 18px; } .ce-top span { display: block; font-size: 15px; color: #d1d5db; }
@@ -44,15 +45,15 @@
       const st = document.createElement('style'); st.id = 'ce-style'; st.textContent = CSS; document.head.appendChild(st);
     }
     const W = image.width, H = image.height;
-    const start = (corners && corners.length === 4 ? corners : inset(W, H, 0.08)).map(p => [clamp(p[0], 0, W), clamp(p[1], 0, H)]);
-    let pts = start.map(p => p.slice()), onMagnet = new Set(corners && corners.length === 4 ? marked : []);
+    const pts = (corners && corners.length === 4 ? corners : inset(W, H, 0.08)).map(p => [clamp(p[0], 0, W), clamp(p[1], 0, H)]);
+    const onMagnet = new Set(corners && corners.length === 4 ? marked : []);
     const root = document.createElement('div');
     root.className = 'ce';
     root.innerHTML = `<div class="ce-top"><button type="button" class="ce-back" data-ce="back">← Back</button>
         <div><b>${esc(title)}</b><span>${esc(text)}</span></div></div>
       <div class="ce-stage"><canvas></canvas></div>
-      <div class="ce-bar">${extra}<button type="button" data-ce="reset">Reset</button>
-        <button type="button" class="ce-ok" data-ce="ok">Use these corners</button></div>`;
+      <div class="ce-bar">${extra}
+        <button type="button" class="ce-ok" data-ce="ok">Done</button></div>`;
     document.body.appendChild(root);
     const stage = root.querySelector('.ce-stage'), cv = root.querySelector('canvas'), g = cv.getContext('2d');
     let view = null, s = 1, ox = 0, oy = 0, drag = -1, grab = [0, 0], finger = null;
@@ -129,7 +130,6 @@
       if (!b) return;
       const act = b.dataset.ce;
       if (act === 'back') close(null);
-      else if (act === 'reset') { pts = start.map(p => p.slice()); onMagnet = new Set(corners && corners.length === 4 ? marked : []); draw(); }
       else if (act === 'ok') close(pts.map(p => p.map(Math.round)));
     });
 
