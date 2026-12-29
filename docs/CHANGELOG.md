@@ -2,6 +2,16 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-28 — Receiving Documents: page thumbnails no longer overlap
+
+**Owner report:** iPad photo of two scanned pages overlapping on the form, with their labels running into each other.
+
+**Cause:** The form's big layout shows page photos 160 px wide, but each page's slot stayed 120 px, so every page covered part of the one before it.
+
+**Change:** `public/index.html` (CSS only): the slot is as wide as its photo, with a wider gap between pages. "At least one photo is required." now shows only while there is no photo.
+
+**Verification:** Built app in the browser at iPad size with 5 pages (2 scanned, 3 plain): no photo, label or button overlaps another page, in English and Spanish, and the hint hides once a page is in. Nothing was submitted. Not tried on the iPad.
+
 ## 2026-12-28 — Corner screen: Retake and Done only
 
 **Owner request:** Rename "Use these corners" to "Done", remove Reset, keep Retake.

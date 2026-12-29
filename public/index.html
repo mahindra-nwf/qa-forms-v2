@@ -206,6 +206,9 @@
   form.sheet:has(.doc-add.big) input[type=text] { font-size: 22px; padding: 16px 18px; border-radius: 10px; }
   form.sheet:has(.doc-add.big) > .bar [data-save] { min-width: 420px; padding: 24px 56px; font-size: 26px; border-radius: 16px; }
   form.sheet:has(.doc-add.big) .doc img { width: 160px; height: 200px; }
+  form.sheet:has(.doc-add.big) .doc { width: 160px; align-content: start; }  /* as wide as its photo, or the pages overlap */
+  form.sheet:has(.doc-add.big) .doc-list { gap: 16px; }
+  .docs:has(.doc) + .hint { display: none; }  /* "At least one photo is required": only while there is none */
   .photo-cell { display: flex; align-items: center; gap: 6px; }
   .photo-cell .photo-btn { padding: 6px 12px; min-height: 36px; color: var(--accent); white-space: nowrap; }
   .photo-cell img { height: 36px; width: 48px; object-fit: cover; border-radius: 4px; border: 1px solid var(--line); }
