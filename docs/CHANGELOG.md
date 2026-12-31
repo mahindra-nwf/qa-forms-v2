@@ -2,6 +2,16 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-31 — Scanner notices hand shake and photos that are mostly dark
+
+**Owner request:** A badly shaken photo of a computer screen was accepted as "Looks good"; fix it.
+
+**Cause:** The blur check (Laplacian variance) counts sharp edges in any direction. Hand shake smears one direction and leaves crisp streaks, so it passed. Nothing checked whether a crop with hand-set corners looks like paper.
+
+**Change** (`public/marker-crop.js`, texts in `public/index.html`): the blur check also measures sharpness along 8 directions and uses the weakest (`SHAKE_MIN` 150). A picture whose middle grey is under 100 (`PAPER_GREY`) gets a new warning that most of it is dark and it doesn't look like a paper page. Both only suggest a retake; "Save anyway" stays. The blur message now says to hold the iPad still, instead of "before it captures". The laptop's old test pages keep the old check.
+
+**Verification:** Built app in the browser. 76 real photos: the same one blurry page is flagged as before, none gets the new dark warning. 19 of them with shake added in software (1.3% of the photo's long side, three directions): 19 flagged, 12 with the old check. A drawn computer-screen picture with shake: both warnings, in English and Spanish; a sharp page still says "Looks good". The owner's original photo was not available, and this was not tried on the iPad.
+
 ## 2026-12-31 — Version label (v2.1) in the top-left corner
 
 **Owner request:** Show v2.1 in the top-left corner of the screen.

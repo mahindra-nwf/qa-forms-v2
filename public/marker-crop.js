@@ -22,6 +22,9 @@
   const EDGE_CHROMA = 6, EDGE_DARK = 25, EDGE_KEEP = 0.008, EDGE_INSIDE = 0.10;
   // --- check.py ---
   const FOCUS_MIN = 150, DARK_MAX = 85, GLARE_MAX = 0.03, MIN_PAGE_PX = 600;
+  // not in check.py (2026-12-31): sharpness in the weakest direction, and the middle grey of a page that is mostly paper.
+  // 76 real photos: weakest direction 211+ (one unreadable page 57), middle grey 119+; hand shake of 1.3% of the page: under 130
+  const SHAKE_MIN = 150, PAPER_GREY = 100;
   const MIN_PAGE = 0.25, EDGE = 0.01;       // no magnets: page under 25% of the photo = too far; corner within 1% of the border = cut off
   // --- scan.py (no magnets: find the page by its edges) ---
   const WORK = 1000;                        // long side used for detection
@@ -306,8 +309,24 @@
     const lap = new cv.Mat(), mu = new cv.Mat(), sd = new cv.Mat();
     cv.Laplacian(inner, lap, cv.CV_64F); cv.meanStdDev(lap, mu, sd);
     const focus = sd.data64F[0] ** 2, bright = cv.mean(g)[0];
+    // hand shake smears one direction and leaves crisp streaks, which the Laplacian counts as sharp. So also measure the
+    // second difference along 8 directions (2 px steps, bilinear) and keep the weakest
+    let steady = Infinity;
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 8, k = new Float32Array(25); k[12] = -2;
+      for (const s of [1, -1]) {
+        const x = 2 + s * 2 * Math.cos(a), y = 2 + s * 2 * Math.sin(a);
+        for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) k[r * 5 + c] += Math.max(0, 1 - Math.abs(x - c)) * Math.max(0, 1 - Math.abs(y - r));
+      }
+      const K = cv.matFromArray(5, 5, cv.CV_32F, k);
+      cv.filter2D(inner, lap, cv.CV_32F, K); cv.meanStdDev(lap, mu, sd); K.delete();
+      steady = Math.min(steady, sd.data64F[0] ** 2);
+    }
+    const hist = new Uint32Array(256), px = g.data; let grey = 0, n = 0;  // middle (median) grey
+    for (let i = 0; i < px.length; i++) hist[px[i]]++;
+    while ((n += hist[grey]) < px.length / 2) grey++;
     [g, inner, lap, mu, sd].forEach(m => m.delete());
-    return { focus, bright };
+    return { focus, steady, bright, grey };
   }
   function glare(page) {
     const g = grayAt(page, 500), b = new cv.Mat(), o = new cv.Mat(), k = cv.Mat.ones(7, 7, cv.CV_8U);
@@ -543,10 +562,13 @@
       metrics.markers_found = opts.corners ? (opts.markers || []).length : found.length;
       // finishing steps for either crop: picture checks, then upright
       const finish = (cropped, corners) => {
-        const { focus, bright } = focusAndBrightness(cropped), gl = glare(cropped);
-        Object.assign(metrics, { focus: Math.round(focus), brightness: Math.round(bright), glare: Math.round(gl * 1000) / 1000 });
+        const { focus, steady, bright, grey } = focusAndBrightness(cropped), gl = glare(cropped);
+        Object.assign(metrics, { focus: Math.round(focus), steady: Math.round(steady), brightness: Math.round(bright), middle_grey: grey, glare: Math.round(gl * 1000) / 1000 });
         if (bright < DARK_MAX) retake('dark', 'Photo is too dark. Turn on more light or move out of your own shadow.');
-        else if (focus < FOCUS_MIN) retake('blurry', 'Photo is blurry. Hold still a moment before it captures.');
+        else {
+          if (focus < FOCUS_MIN || steady < SHAKE_MIN) retake('blurry', 'Photo is blurry. Hold the iPad still when you take it.');
+          if (grey < PAPER_GREY) retake('not_paper', "Most of the picture is dark, so it doesn't look like a paper page. Check that you photographed the page, or turn on more light.");
+        }
         if (gl > GLARE_MAX) retake('glare', 'Light glare on the page. Tilt the page or move away from the light.');
         // upright last: the checks above don't depend on which way up the page is
         if (oriNet) {
