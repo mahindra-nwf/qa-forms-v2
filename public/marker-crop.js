@@ -654,7 +654,9 @@
   function ready(url, modelUrl) {
     return loadCv(url).then(() => loadOrientation(modelUrl).catch(e => console.warn('upright model not loaded:', e)));
   }
-  function loadCv(url = 'https://docs.opencv.org/4.10.0/opencv.js') {
+  // hosted with the app; OpenCV's own site is only the backup
+  const CV_URL = 'opencv-4.10.0.js', CV_BACKUP = 'https://docs.opencv.org/4.10.0/opencv.js';
+  function loadCv(url = CV_URL) {
     if (window.cv && window.cv.Mat) return Promise.resolve();
     if (!loading) loading = new Promise((resolve, reject) => {
       const s = document.createElement('script');
@@ -663,7 +665,7 @@
         const wait = () => (window.cv && window.cv.Mat) ? resolve() : (window.cv && window.cv.then) ? window.cv.then(c => { window.cv = c; resolve(); }) : setTimeout(wait, 50);
         wait();
       };
-      s.onerror = () => { loading = null; reject(new Error('Could not load the scanner (OpenCV). Check the internet connection and try again.')); };
+      s.onerror = () => { loading = null; if (url === CV_URL) resolve(loadCv(CV_BACKUP)); else reject(new Error('Could not load the scanner (OpenCV). Check the internet connection and try again.')); };
       document.head.appendChild(s);
     });
     return loading;

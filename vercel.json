@@ -1,5 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "node build-static.js",
-  "outputDirectory": "_site"
+  "outputDirectory": "_site",
+  "headers": [
+    { "source": "/opencv-4.10.0.js", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] }
+  ]
 }

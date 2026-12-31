@@ -2,6 +2,18 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-31 — Scanner library hosted with the app
+
+**Owner request:** Host the scanner's OpenCV file in the app, so scanning does not depend on OpenCV's website.
+
+**Change:**
+- `public/opencv-4.10.0.js` (new, 10.4 MB, about 3.4 MB compressed): the unmodified OpenCV.js 4.10.0 from `docs.opencv.org`, SHA-256 `e9aa95159522347410aba2321a72b19a71764de737b29030a341439ab60ea724`, with its Apache 2.0 license next to it. `.gitattributes` keeps it byte for byte.
+- `public/marker-crop.js`: loads that file, and OpenCV's website only if it fails.
+- `vercel.json`: the file is cached for a year without re-checking. Its name carries the version, so a new version needs a new file name (also in `marker-crop.js` and `build-static.js`).
+- `build-static.js`: copies the file and its license into the build.
+
+**Verification:** Built app in the browser, nothing saved or sent: a 4-magnet and a no-magnet photo with OpenCV's website blocked, the app's file missing (backup used, same page size), and both down ("Use photo without cropping" offered). The scan test page loads the app's file too. Not tried on the iPad.
+
 ## 2026-12-31 — Open camera uses the page scanner
 
 **Owner request:** Give Open camera the auto-crop scan logic, without breaking the old camera button on iPads that have not been reloaded.

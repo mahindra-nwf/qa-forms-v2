@@ -40,5 +40,6 @@ write('marker-crop.js', fs.readFileSync(path.join(ROOT, 'public', 'marker-crop.j
 write('corner-edit.js', fs.readFileSync(path.join(ROOT, 'public', 'corner-edit.js'), 'utf8'));  // drag-the-corners screen (no magnets)
 write('scan-test.html', fs.readFileSync(path.join(ROOT, 'public', 'scan-test.html'), 'utf8'));  // scan sandbox: same scanner, saves nothing
 fs.copyFileSync(path.join(ROOT, 'public', 'doc_ori.onnx'), path.join(OUT, 'doc_ori.onnx'));  // page-turning model for the scan test
+for (const f of ['opencv-4.10.0.js', 'opencv-4.10.0.LICENSE.txt']) fs.copyFileSync(path.join(ROOT, 'public', f), path.join(OUT, f));  // image library for the scanner
 write('.nojekyll', '');
 console.log(`Static demo written to ${OUT}`);
