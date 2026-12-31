@@ -1,7 +1,7 @@
 // Drag-the-corners screen, for a photo where no magnets were found (owner request 2026-12-18): the photo is shown
 // with 4 circles on the scanner's own guess of the page corners (or near the photo corners when it has none); the
 // worker drags them onto the real corners and taps "Done". A magnifier above the finger shows the
-// corner at full detail while dragging. Used by public/index.html (scan button) and public/scan-test.html.
+// corner at full detail while dragging. Used by public/index.html (Open camera) and public/scan-test.html.
 //
 // CornerEditor.open({ image: <canvas>, corners: [[x, y] x4] | null, marked: [indexes on a magnet], title, text,
 //                     extra: html for the button bar })

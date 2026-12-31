@@ -2,6 +2,18 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-31 — Open camera uses the page scanner
+
+**Owner request:** Give Open camera the auto-crop scan logic, without breaking the old camera button on iPads that have not been reloaded.
+
+**Change (`public/index.html`, frontend only):**
+- Receiving Documents "Open camera" now runs the scanner: crop by magnets, or corners set by hand with 0–2 magnets, turned upright, checked, cleaned page and raw photo both kept. The separate "Scan with auto-crop camera (test)" button is gone, because it did the same. "Upload from device" is unchanged and does not crop.
+- "Use photo without cropping" appears while the scanner loads for the first time and whenever it fails, so a worker never loses a photo the old button would have kept.
+- The scan screens say "Scan page" instead of "Scan test · magnet crop", and no longer mention the OCR laptop. The copy to the laptop is still sent in the background when it can be reached.
+- No server change. A page opened before this deploy keeps its old Open camera until it is reloaded (by hand, or by the weekly update), and its saves are still accepted.
+
+**Verification:** Built app in the browser at iPad size, with saves answered by a fake server. Open camera with a 4-magnet and a no-magnet photo, the scanner library stalled, failed and crashing, retaking a page, the 10-page limit, a mixed save (2 plain, 2 scanned with their raw photos), and Spanish. The page that was live before this change, served next to it, still took a photo and saved it the old way. Nothing reached the real server. Not tried on the iPad.
+
 ## 2026-12-31 — iPads update themselves once a week
 
 **Owner request:** Have the app check for an update every week, or update when someone reloads it.

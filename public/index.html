@@ -176,9 +176,7 @@
   .cam-icon { width: min(200px, 45%); max-height: 60%; height: auto; }
   form.sheet:has(.doc-add.big) .doc-add.big .upload { min-height: 52px; padding: 8px 20px; font-size: 18px; font-weight: 500; border: 1.5px solid #9fcad6; border-radius: 12px; background: var(--accent-soft); }
   form.sheet:has(.doc-add.big) .doc-add.big .upload:active { background: #cfe6ed; }
-  .doc-add.big .scan-test { display: flex; align-items: center; text-decoration: none; grid-column: 1 / -1; }
-  form.sheet:has(.doc-add.big) .doc-add.big .scan-test { min-height: 44px; font-size: 16px; border-style: dashed; }
-  /* OCR laptop scan test: full-screen panel with the checked page and Save / Retake */
+  /* page scanner: full-screen panel with the checked page and Save / Retake */
   .ocr-scan { position: fixed; inset: 0; z-index: 60; background: #f3f4f6; overflow: auto; padding: 16px 16px 120px; font-size: 17px; }
   .ocr-scan .inner { max-width: 620px; margin: 0 auto; }
   .ocr-scan .top { position: sticky; top: -16px; z-index: 1; display: flex; align-items: center; gap: 12px; margin: -16px 0 12px; padding: 16px 0 4px; background: #f3f4f6; }
@@ -290,7 +288,6 @@ const ES = {
   'Document pages': 'Páginas del documento',
   'Upload from device': 'Subir desde el dispositivo',
   'Open camera': 'Abrir cámara',
-  'Scan with auto-crop camera (test)': 'Escanear con cámara de recorte automático (prueba)',
   'Back to form': 'Volver al formulario',
   'At least one photo is required.': 'Se requiere al menos una foto.',
   'Submit': 'Enviar',
@@ -337,7 +334,8 @@ const ES = {
   'No magnets found': 'No se encontraron imanes',
   'Drag the 4 circles onto the corners of the page.': 'Arrastre los 4 círculos a las esquinas de la página.',
   'Green circles are on the magnets. Drag the yellow ones onto the other page corners.': 'Los círculos verdes están sobre los imanes. Arrastre los amarillos a las otras esquinas de la página.',
-  'Scan test · magnet crop': 'Prueba de escaneo · recorte con imanes',
+  'Scan page': 'Escanear página',
+  'Use photo without cropping': 'Usar la foto sin recortar',
   'Checking photo…': 'Revisando la foto…',
   'Loading the scanner (first time only)…': 'Cargando el escáner (solo la primera vez)…',
   'Cleaning the page…': 'Limpiando la página…',
@@ -362,9 +360,6 @@ const ES = {
   'The raw photo is too large to keep.': 'La foto original es demasiado grande para guardarla.',
   'The cleaned page and the raw photo are both kept. Tap': 'Se conservan la página limpia y la foto original. Toque',
   'at the bottom of the form when all pages are in.': 'al final del formulario cuando estén todas las páginas.',
-  'Sending a copy to the scanning laptop…': 'Enviando una copia a la laptop de escaneo…',
-  'A copy was also sent to the scanning laptop.': 'También se envió una copia a la laptop de escaneo.',
-  'The scanning laptop could not be reached, so it did not get a copy. The form still has the page.': 'No se pudo conectar con la laptop de escaneo, así que no recibió copia. El formulario sí tiene la página.',
 };
 const ES_SIDES = { left: 'la izquierda', right: 'la derecha', top: 'arriba', bottom: 'abajo' };
 const ES_PATTERNS = [
@@ -389,10 +384,9 @@ const ES_PATTERNS = [
 let lang = localStorage.getItem('lang') === 'es' ? 'es' : 'en';
 // logs that have Spanish wording; only these show the switch, every other page stays English
 const SPANISH_LOGS = ['/receiving-documents.json'];
-// Scan test: the "Scan with auto-crop camera" button opens the iPad camera here; the magnet crop and the picture
-// checks run on the iPad (marker-crop.js, a port of the OCR laptop's E:\ocr\pipeline\scan_markers.py). Save sends
-// the photo to the OCR laptop for reading: only on the laptop's Wi-Fi, and the address changes with its network.
-// Saved photos stay on the laptop and are not added to this form. localStorage 'ocrBase' overrides the address.
+// Page scanner ("Open camera" on Receiving Documents): the crop and the picture checks run on the iPad (marker-crop.js,
+// a port of the OCR laptop's E:\ocr\pipeline\scan_markers.py). Each saved page also goes to the OCR laptop for reading
+// when the iPad is on its Wi-Fi; its address changes with its network. localStorage 'ocrBase' overrides the address.
 const OCR_BASE = localStorage.getItem('ocrBase') || 'https://10.200.5.101:8443';
 const hasSpanish = url => SPANISH_LOGS.some(end => url.endsWith(end));
 const spanishOn = () => lang === 'es' && !!document.querySelector('[data-lang]');
@@ -774,9 +768,8 @@ function input(f, name, preset) {
   // Several document photos for one row (BOL, invoice…); each photo gets a type (big upload boxes: images only, no type). Files live on the element (el.docs).
   if (f.type === 'photos') return `<div class="docs" data-docs data-name="${esc(name)}" data-types="${f.big ? '' : esc((f.docTypes || ['BOL', 'Invoice', 'Packing slip', 'COA', 'Other']).join('|'))}" data-max-files="${f.maxFiles || ''}" data-max-bytes="${f.maxBytes || ''}" data-allowed-types="${esc((f.allowedMimeTypes || []).join('|'))}">
     <div class="doc-list"></div>
-    ${f.big ? `<div class="doc-add big"><label class="photo-btn camera"><svg class="cam-icon" viewBox="0 0 64 52" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"><path d="M8 13h12l5-7h14l5 7h12a4 4 0 0 1 4 4v27a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V17a4 4 0 0 1 4-4z"/><rect x="9" y="8" width="7" height="5" rx="1" fill="currentColor" stroke="none"/><circle cx="32" cy="30" r="11"/><circle cx="32" cy="30" r="7" stroke-width="2.5"/><circle cx="12" cy="20" r="1.8" fill="currentColor" stroke="none"/><circle cx="52" cy="20" r="1.8" fill="currentColor" stroke="none"/></svg><span>Open camera</span><input type="file" accept="image/*" capture="environment" hidden data-docadd></label>
-    <label class="photo-btn upload">Upload from device<input type="file" accept="image/*" multiple hidden data-docadd></label>
-    <label class="photo-btn upload scan-test">Scan with auto-crop camera (test)<input type="file" accept="image/*" capture="environment" hidden data-ocrscan></label></div></div>` : `<div class="doc-add"><label class="photo-btn">Take photo<input type="file" accept="image/*" capture="environment" hidden data-docadd></label>
+    ${f.big ? `<div class="doc-add big"><label class="photo-btn camera"><svg class="cam-icon" viewBox="0 0 64 52" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"><path d="M8 13h12l5-7h14l5 7h12a4 4 0 0 1 4 4v27a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V17a4 4 0 0 1 4-4z"/><rect x="9" y="8" width="7" height="5" rx="1" fill="currentColor" stroke="none"/><circle cx="32" cy="30" r="11"/><circle cx="32" cy="30" r="7" stroke-width="2.5"/><circle cx="12" cy="20" r="1.8" fill="currentColor" stroke="none"/><circle cx="52" cy="20" r="1.8" fill="currentColor" stroke="none"/></svg><span>Open camera</span><input type="file" accept="image/*" capture="environment" hidden data-ocrscan></label>
+    <label class="photo-btn upload">Upload from device<input type="file" accept="image/*" multiple hidden data-docadd></label></div></div>` : `<div class="doc-add"><label class="photo-btn">Take photo<input type="file" accept="image/*" capture="environment" hidden data-docadd></label>
     <label class="photo-btn">Choose photo<input type="file" accept="image/*" multiple hidden data-docadd></label></div></div>`}`;
   // One photo taken with the iPad camera (e.g. the label at each label check); taking another replaces it.
   if (f.type === 'photo') return `<span class="photo-cell"><label class="photo-btn"><span>Take photo</span><input type="file" accept="image/*" capture="environment" hidden data-photocell ${n}></label>
@@ -966,7 +959,7 @@ app.addEventListener('click', e => {
   drawDocs(box);
 });
 
-// --- Scan test (see OCR_BASE): camera -> magnet crop + check on this iPad (marker-crop.js) -> Save adds the cleaned page
+// --- Page scanner (see OCR_BASE): camera -> crop + check on this iPad (marker-crop.js) -> Save adds the cleaned page
 // and the raw camera photo to this form (both upload with the record), and sends a copy to the OCR laptop in the background ---
 let ocrPhoto = null, ocrPage = null, ocrResult = null, ocrReplaces = '', ocrLast = '', ocrCount = 0, ocrGen = 0, ocrRetry = null;
 let ocrFile = null, ocrBox = null, ocrLastDoc = null, ocrReplaceDoc = null, ocrCanvas = null;
@@ -978,14 +971,16 @@ function ocrPanel(html) {
   let p = document.querySelector('.ocr-scan');
   if (!p) { p = document.createElement('div'); p.className = 'ocr-scan'; document.body.appendChild(p); }
   // Back: close the scan and return to the form; nothing is added (a page already saved stays in the form)
-  p.innerHTML = `<div class="inner"><div class="top"><button type="button" class="back" data-ocrclose>← Back to form</button><h2>Scan test · magnet crop</h2></div>${html}</div>`;
+  p.innerHTML = `<div class="inner"><div class="top"><button type="button" class="back" data-ocrclose>← Back to form</button><h2>Scan page</h2></div>${html}</div>`;
   p.scrollTop = 0;
 }
-function ocrWait(text) { ocrPanel(`<div class="spin"></div><p class="c"><b>${text}</b></p><div class="bar"><button type="button" class="ghost" data-ocrclose>Cancel</button></div>`); }
-function ocrFail(message, retry) {
+// plain: also offer the photo as taken, so a scanner that can't load or run never costs the worker the photo
+const ocrPlainBtn = cls => `<button type="button" class="${cls}" data-ocrplain>Use photo without cropping</button>`;
+function ocrWait(text, plain) { ocrPanel(`<div class="spin"></div><p class="c"><b>${text}</b></p><div class="bar"><button type="button" class="ghost" data-ocrclose>Cancel</button>${plain ? ocrPlainBtn('ghost') : ''}</div>`); }
+function ocrFail(message, retry, plain) {
   ocrRetry = retry;
   ocrPanel(`<div class="banner bad">Something went wrong</div><p>${esc(message)}</p>
-    <div class="bar"><button type="button" class="ghost" data-ocrclose>Close</button>${retry ? '<button type="button" class="primary" data-ocrretry>Try again</button>' : ocrCam('Retake', 'primary', 'keep')}</div>`);
+    <div class="bar">${plain ? '' : '<button type="button" class="ghost" data-ocrclose>Close</button>'}${retry ? '<button type="button" class="primary" data-ocrretry>Try again</button>' : ocrCam('Retake', plain ? 'ghost' : 'primary', 'keep')}${plain ? ocrPlainBtn('primary') : ''}</div>`);
 }
 // upright (from the photo's orientation), full size: every iPad camera is at most 4032 px, and 4096 keeps
 // Safari under its canvas size limit
@@ -1019,10 +1014,8 @@ async function ocrRawFile(file, box) {
   throw new Error('The raw photo is too large to keep.');
 }
 async function ocrPost(path, fd) {
-  let r;
-  try { r = await fetch(OCR_BASE + path, { method: 'POST', body: fd, signal: AbortSignal.timeout ? AbortSignal.timeout(45000) : undefined }); }
-  catch { throw new Error(`Can't reach the scanning laptop to save. Be on the same Wi-Fi as the laptop. If this iPad has never opened ${OCR_BASE}/snap, open it once in Safari and accept the certificate warning, then come back.`); }
-  const res = await r.json().catch(() => ({ error: r.statusText }));
+  const r = await fetch(OCR_BASE + path, { method: 'POST', body: fd, signal: AbortSignal.timeout ? AbortSignal.timeout(45000) : undefined });
+  const res = await r.json();
   if (!r.ok || res.error) throw new Error(res.error || r.statusText);
   return res;
 }
@@ -1032,19 +1025,19 @@ async function ocrCheck(file) {
   ocrWait('Checking photo…');
   try {
     const canvas = ocrCanvas = await ocrPhotoCanvas(file);
-    if (!(window.cv && window.cv.Mat)) ocrWait('Loading the scanner (first time only)…');
+    if (!(window.cv && window.cv.Mat)) ocrWait('Loading the scanner (first time only)…', true);
     await MarkerCrop.ready();
     if (gen !== ocrGen) return;
     await new Promise(r => setTimeout(r, 30));  // let the spinner show
     ocrResult = MarkerCrop.run(canvas);
     ocrPhoto = await ocrBlob(canvas, 0.92);
-  } catch (e) { if (gen === ocrGen) ocrFail(e.message || String(e), null); return; }
+  } catch (e) { if (gen === ocrGen) ocrFail(e.message || String(e), null, true); return; }
   if (gen !== ocrGen) return;  // cancelled
   // 0-2 magnets: the worker sets the page corners by hand, starting from the scanner's guess with any magnets found
   // already placed (owner, 2026-12-18); 3-4 magnets crop by themselves
   const r = ocrResult;
   ocrAsk = r.askCorners ? { corners: r.corners, magnets: r.magnets || [], n: r.metrics.markers_found || 0, marked: r.metrics.magnet_corners || [] } : null;
-  if (ocrAsk) ocrCorners(gen);
+  if (ocrAsk && window.CornerEditor) ocrCorners(gen);
   else ocrShow(gen);
 }
 async function ocrCorners(gen) {
@@ -1057,13 +1050,13 @@ async function ocrCorners(gen) {
   if (corners) {
     ocrWait('Cleaning the page…');
     await new Promise(r => setTimeout(r, 30));
-    try { ocrResult = MarkerCrop.run(ocrCanvas, { corners, markers: a.magnets }); } catch (e) { if (gen === ocrGen) ocrFail(e.message || String(e), null); return; }
+    try { ocrResult = MarkerCrop.run(ocrCanvas, { corners, markers: a.magnets }); } catch (e) { if (gen === ocrGen) ocrFail(e.message || String(e), null, true); return; }
   }
   ocrShow(gen);
 }
 async function ocrShow(gen) {
   try { ocrPage = ocrResult.page ? await ocrBlob(ocrResult.page, 0.9) : null; }
-  catch (e) { if (gen === ocrGen) ocrFail(e.message || String(e), null); return; }
+  catch (e) { if (gen === ocrGen) ocrFail(e.message || String(e), null, true); return; }
   if (gen !== ocrGen) return;
   const res = ocrResult, good = res.verdict === 'good', m = res.metrics || {};
   const byHand = m.crop_method === 'manual', canAdjust = !!ocrAsk;
@@ -1076,14 +1069,30 @@ async function ocrShow(gen) {
     ${canAdjust ? '<p class="c"><button type="button" class="ghost" data-ocradjust>Adjust corners</button></p>' : ''}
     <div class="bar">${ocrCam('Retake', good ? 'ghost' : 'primary', 'keep')}<button type="button" class="${good ? 'green' : 'ghost'}" data-ocrsave>${good ? 'Save' : 'Save anyway'}</button></div>`);
 }
-async function ocrSave() {
-  const gen = ++ocrGen;
-  const box = ocrBox;
-  if (!box?.isConnected) { ocrFail('The form was closed. Open Receiving Documents again and rescan.', null); return; }
+// the index of the page being retaken, -1 for a new page, or null (with the reason on screen) when it can't go in the form
+function ocrSlot(box) {
+  if (!box?.isConnected) { ocrFail('The form was closed. Open Receiving Documents again and rescan.', null); return null; }
   box.docs = box.docs || [];
   const at = ocrReplaceDoc ? box.docs.indexOf(ocrReplaceDoc) : -1;
   const maxPages = Number(box.dataset.maxFiles) || 10;
-  if (at < 0 && box.docs.length >= maxPages) { ocrFail(`This form already has ${maxPages} pages. Save it first, then scan the next delivery.`, null); return; }
+  if (at < 0 && box.docs.length >= maxPages) { ocrFail(`This form already has ${maxPages} pages. Save it first, then scan the next delivery.`, null); return null; }
+  return at;
+}
+// the photo as the camera made it, like "Upload from device"
+function ocrPlain() {
+  ocrGen++;
+  const box = ocrBox, at = ocrSlot(box);
+  if (at === null) return;
+  const doc = { file: ocrFile, type: box.dataset.types.split('|')[0] };
+  if (at < 0) box.docs.push(doc); else box.docs[at] = doc;
+  ocrReplaceDoc = null;
+  drawDocs(box);
+  document.querySelector('.ocr-scan')?.remove();
+}
+async function ocrSave() {
+  const gen = ++ocrGen;
+  const box = ocrBox, at = ocrSlot(box);
+  if (at === null) return;
   ocrWait('Adding to the form…');
   let doc;
   try {
@@ -1097,7 +1106,6 @@ async function ocrSave() {
   ocrLastDoc = doc; ocrReplaceDoc = null; ocrCount++;
   ocrPanel(`<div class="banner ok">✓ ${at < 0 ? 'Added' : 'Replaced'} page ${page} of this form</div>
     <p class="muted">The cleaned page and the raw photo are both kept. Tap <b>Save</b> at the bottom of the form when all ${pages > 1 ? `${pages} pages are` : 'pages are'} in.</p>
-    <p class="muted" data-ocrlaptop>Sending a copy to the scanning laptop…</p>
     <p>${ocrCam('Retake that one', '', 'redo')}</p>
     <div class="bar"><button type="button" class="ghost" data-ocrclose>Done</button>${ocrCam('Next page', 'primary')}</div>`);
   // laptop copy for the OCR reader: best effort, the form keeps the page either way
@@ -1107,10 +1115,7 @@ async function ocrSave() {
   fd.append('check', JSON.stringify({ verdict: ocrResult.verdict, reasons: ocrResult.reasons, notes: ocrResult.notes, metrics: ocrResult.metrics, corners: ocrResult.corners, ms: ocrResult.ms }));
   if (ocrReplaces) fd.append('replaces', ocrReplaces);
   ocrReplaces = ''; ocrLast = '';
-  const line = () => gen === ocrGen ? document.querySelector('[data-ocrlaptop]') : null;
-  ocrPost('/snap/upload', fd)
-    .then(res => { ocrLast = res.doc_id; const l = line(); if (l) l.textContent = 'A copy was also sent to the scanning laptop.'; })
-    .catch(() => { const l = line(); if (l) l.textContent = 'The scanning laptop could not be reached, so it did not get a copy. The form still has the page.'; });
+  ocrPost('/snap/upload', fd).then(res => { ocrLast = res.doc_id; }).catch(() => {});
 }
 document.addEventListener('change', e => {
   if (!e.target.matches('[data-ocrscan]')) return;
@@ -1124,10 +1129,11 @@ document.addEventListener('change', e => {
   ocrCheck(file);
 });
 document.addEventListener('click', e => {
-  if (e.target.closest('.scan-test')) MarkerCrop.ready().catch(() => {});  // load the scanner while the camera is open
+  if (e.target.closest('.photo-btn.camera')) window.MarkerCrop?.ready().catch(() => {});  // load the scanner while the camera is open
   if (e.target.closest('[data-ocrclose]')) { ocrGen++; window.CornerEditor?.close(); document.querySelector('.ocr-scan')?.remove(); }
   else if (e.target.closest('[data-ocradjust]') && ocrAsk) ocrCorners(ocrGen);
   else if (e.target.closest('[data-ocrsave]')) ocrSave();
+  else if (e.target.closest('[data-ocrplain]')) ocrPlain();
   else if (e.target.closest('[data-ocrretry]')) ocrRetry?.();
 });
 
