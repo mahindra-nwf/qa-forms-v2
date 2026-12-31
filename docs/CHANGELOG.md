@@ -2,6 +2,14 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-31 — iPads update themselves once a week
+
+**Owner request:** Have the app check for an update every week, or update when someone reloads it.
+
+**Change:** `public/index.html`: a page left open for 7 days reloads itself, which brings the newest version (a manual reload always did). It waits while the form on screen has unsaved work (any tap, entry or photo in it, cleared by a successful save), until nobody has used the iPad for 2 minutes, and until the site answers. It checks every 10 minutes. Pages opened before this change need one manual reload to get it.
+
+**Verification:** Built app in the browser with the clock moved forward and saves answered by a fake server: no reload at 6 days, while offline, just after use, or with a photo in the form; after a save and 5 idle minutes it reloaded and came back to the same form. Not tried on the iPad.
+
 ## 2026-12-29 — Extracted information kept on each Receiving Documents record
 
 **Agent:** Claude

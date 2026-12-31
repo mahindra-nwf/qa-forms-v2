@@ -1322,6 +1322,7 @@ function wireReceivingDocumentsSubmit(form) {
       documents.docs = [];
       drawDocs(documents);
       form.reset();
+      form.touched = false;  // nothing unsaved: the weekly update may reload the page
       pending = undefined;
       idempotencyKey = crypto.randomUUID();
       form.querySelectorAll('input[type="file"]').forEach(input => input.disabled = false);
@@ -1408,6 +1409,24 @@ async function openPicker(p) {
   });
   picker.showModal();
 }
+
+// Weekly update. Any reload brings the newest version, so a page left open for 7 days reloads itself. Never while a
+// form has unsaved work (form.touched: set by any tap or entry in it, cleared by a save; a newly opened form starts
+// clean), never within 2 minutes of someone using the iPad, and only when the site answers.
+const UPDATE_AFTER = 7 * 24 * 60 * 60e3, UPDATE_CHECK = 10 * 60e3, UPDATE_IDLE = 2 * 60e3;
+const openedAt = Date.now();
+let lastUse = openedAt;
+for (const type of ['pointerdown', 'keydown', 'click', 'input', 'change']) addEventListener(type, e => {
+  lastUse = Date.now();
+  const form = type !== 'pointerdown' && e.target.closest?.('form.sheet');  // pointerdown is also scrolling
+  if (form) form.touched = true;
+}, true);
+const canUpdate = () => Date.now() - openedAt > UPDATE_AFTER && Date.now() - lastUse > UPDATE_IDLE && !app.querySelector('form.sheet')?.touched;
+setInterval(async () => {
+  if (!canUpdate()) return;
+  const site = await fetch(location.pathname, { method: 'HEAD', cache: 'no-store' }).catch(() => null);
+  if (site?.ok && canUpdate()) location.reload();
+}, UPDATE_CHECK);
 
 addEventListener('hashchange', render);
 render().catch(e => app.innerHTML = `<div class="empty">Couldn't load products: ${esc(e.message)}</div>`);
