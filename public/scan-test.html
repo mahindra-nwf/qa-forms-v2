@@ -44,7 +44,7 @@
   <div class="pick">
     <label class="cam">Scan a page<input type="file" accept="image/*" capture="environment" hidden data-pick></label>
   </div>
-  <p class="hint">On the iPad this opens the camera; on a computer it opens a file picker. With 3–4 magnets the page is cropped by itself; with 0–2 you set the page corners by hand.</p>
+  <p class="hint">On the iPad this opens the camera; on a computer it opens a file picker. When the page corners are found, the page is cropped by itself; when they are not, you set them by hand.</p>
   <div id="results"></div>
 </main>
 <script>
@@ -81,8 +81,8 @@ async function test(file) {
     if (res.askCorners) {
       const guess = res.corners, n = res.metrics.markers_found || 0, mags = res.magnets || [];
       const corners = await CornerEditor.open({ image: c, corners: guess, marked: res.metrics.magnet_corners || [],
-        title: n ? `Found ${n} magnet${n > 1 ? 's' : ''}` : 'No magnets found',
-        text: n ? 'Green circles are on the magnets. Drag the yellow ones onto the other page corners.' : 'Drag the 4 circles onto the corners of the page.' });
+        title: n ? `Found ${n} page corner${n > 1 ? 's' : ''}` : 'Page corners not found',
+        text: n ? 'Green circles are on the corners already found. Drag the yellow ones onto the other page corners.' : 'Drag the 4 circles onto the corners of the page.' });
       if (corners) {
         const t3 = performance.now();
         res = MarkerCrop.run(c, { corners, markers: mags });
@@ -99,12 +99,12 @@ async function test(file) {
       ['Scanner worked on', `${c.width} × ${c.height} px${c.width < w ? ' (shrunk)' : ' (full size)'}`],
       ['Cleaned page', page ? `${res.page.width} × ${res.page.height} px · ${mb(page.size)}` : 'no page found'],
       ['Crop by', m.crop_method === 'manual' ? `corners set by hand${hand != null ? ` (moved up to ${hand} px from the scanner's guess)` : ' (the scanner had no guess)'}`
-        : m.crop_method === 'needs_corners' ? 'not cropped (fewer than 3 magnets, corners not set)'
-        : m.crop_method === 'edges' ? 'page edges (no magnets found)' : 'magnets'],
-      ['Magnets found', m.markers_found ?? 0],
+        : m.crop_method === 'needs_corners' ? 'not cropped (corners not set)'
+        : m.crop_method === 'edges' ? 'page edges' : 'page corners found'],
+      ['Page corners found', m.markers_found ?? 0],
       ['Turned upright by', m.rotation != null ? `${m.rotation}°` : '–'],
       ['Check time on this device', `${((t2 - t1) / 1000).toFixed(1)} s (plus ${((t1 - t0) / 1000).toFixed(1)} s to open the photo)`],
-      ...Object.entries(m).filter(([k]) => !['markers_found', 'rotation', 'crop_method'].includes(k)).map(([k, v]) => [k.replace(/_/g, ' '), esc(typeof v === 'object' ? JSON.stringify(v) : v)]),
+      ...Object.entries(m).filter(([k]) => !['markers_found', 'rotation', 'crop_method', 'magnet_corners'].includes(k)).map(([k, v]) => [k.replace(/_/g, ' '), esc(typeof v === 'object' ? JSON.stringify(v) : v)]),
     ];
     card.innerHTML = `<h2>Test ${id} · Scan · ${new Date().toLocaleTimeString()}</h2>
       <div class="banner ${good ? (notes.length ? 'warn' : 'ok') : 'bad'}">${good ? '✓ Looks good' : '✗ Retake suggested'}</div>

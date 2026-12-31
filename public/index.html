@@ -331,9 +331,9 @@ const ES = {
   'Next page': 'Página siguiente',
   'Done': 'Listo',
   'Try again': 'Intentar de nuevo',
-  'No magnets found': 'No se encontraron imanes',
+  'Page corners not found': 'No se encontraron las esquinas de la página',
   'Drag the 4 circles onto the corners of the page.': 'Arrastre los 4 círculos a las esquinas de la página.',
-  'Green circles are on the magnets. Drag the yellow ones onto the other page corners.': 'Los círculos verdes están sobre los imanes. Arrastre los amarillos a las otras esquinas de la página.',
+  'Green circles are on the corners already found. Drag the yellow ones onto the other page corners.': 'Los círculos verdes están sobre las esquinas ya encontradas. Arrastre los amarillos a las otras esquinas de la página.',
   'Scan page': 'Escanear página',
   'Use photo without cropping': 'Usar la foto sin recortar',
   'Checking photo…': 'Revisando la foto…',
@@ -351,7 +351,7 @@ const ES = {
   'Light glare on the page. Tilt the page or move away from the light.': 'Hay reflejo de luz en la página. Incline la página o aléjese de la luz.',
   'The page was not turned upright here (the turning model did not load). The laptop will turn it.': 'La página no se enderezó aquí (no se cargó el modelo). La laptop la enderezará.',
   'The corners are too close together. Put them on the 4 corners of the page.': 'Las esquinas están muy juntas. Póngalas en las 4 esquinas de la página.',
-  "Couldn't find the page edges. Put the magnets on the corners, or lay the page flat on a darker surface with all four corners in view.": 'No se encontraron los bordes de la página. Ponga los imanes en las esquinas, o ponga la página plana sobre una superficie más oscura con las cuatro esquinas a la vista.',
+  "Couldn't find the page edges. Lay the page flat on a darker surface with all four corners in view.": 'No se encontraron los bordes de la página. Ponga la página plana sobre una superficie más oscura con las cuatro esquinas a la vista.',
   'The page edges look wrong: another sheet or the table may be in the crop, or part of the page cut away. Check the cleaned page, and retake with one page on a darker surface if it is not right.': 'Los bordes de la página no se ven bien: puede haber otra hoja o la mesa en el recorte, o faltar parte de la página. Revise la página limpia y, si no está bien, repita la foto con una sola página sobre una superficie más oscura.',
   'Page is too small in the photo. Move closer.': 'La página se ve muy pequeña en la foto. Acérquese.',
   'Could not load the scanner (OpenCV). Check the internet connection and try again.': 'No se pudo cargar el escáner (OpenCV). Revise la conexión a internet e intente de nuevo.',
@@ -369,8 +369,8 @@ const ES_PATTERNS = [
   [/^Photo (\d+) could not be uploaded\. Tap Retry to continue with the same photos\.$/, 'No se pudo subir la foto $1. Toque Reintentar para continuar con las mismas fotos.'],
   [/^(.+) Tap Retry to continue with the same photos\.$/, '$1 Toque Reintentar para continuar con las mismas fotos.'],
   [/^Document photo (\d+)$/, 'Foto del documento $1'],
-  [/^Found (\d+) magnets?(\. Set the page corners by hand, or keep at least 3 magnets in the photo\.)?$/, (_, n, more) =>
-    `Se ${n === '1' ? 'encontró 1 imán' : `encontraron ${n} imanes`}${more ? '. Marque las esquinas de la página a mano, o deje al menos 3 imanes en la foto.' : ''}`],
+  [/^Found (\d+) page corners?(\. Set the others by hand, or retake the photo with all four corners in view\.)?$/, (_, n, more) =>
+    `Se ${n === '1' ? 'encontró 1 esquina' : `encontraron ${n} esquinas`} de la página${more ? '. Marque las demás a mano, o repita la foto con las cuatro esquinas a la vista.' : ''}`],
   [/^Page is cut off at the (.+)\. Move back so all four corners are in view\.$/, (_, sides) =>
     `La página está cortada por ${sides.split(' and ').map(x => ES_SIDES[x] || x).join(' y por ')}. Aléjese para que se vean las cuatro esquinas.`],
   [/^This is the cleaned page, cut at the corners you set\. Checked on this iPad in (\S+) s\.$/, 'Esta es la página limpia, recortada en las esquinas que usted marcó. Revisada en este iPad en $1 s.'],
@@ -1043,8 +1043,8 @@ async function ocrCheck(file) {
 async function ocrCorners(gen) {
   const a = ocrAsk, again = ocrResult?.metrics?.crop_method === 'manual';  // Adjust corners: start from the ones set
   const corners = await CornerEditor.open({ image: ocrCanvas, corners: again ? ocrResult.corners : a.corners, marked: again ? [] : a.marked,
-    title: a.n ? `Found ${a.n} magnet${a.n > 1 ? 's' : ''}` : 'No magnets found',
-    text: a.n && !again ? 'Green circles are on the magnets. Drag the yellow ones onto the other page corners.' : 'Drag the 4 circles onto the corners of the page.',
+    title: again ? 'Adjust corners' : a.n ? `Found ${a.n} page corner${a.n > 1 ? 's' : ''}` : 'Page corners not found',
+    text: a.n && !again ? 'Green circles are on the corners already found. Drag the yellow ones onto the other page corners.' : 'Drag the 4 circles onto the corners of the page.',
     extra: ocrCam('Retake', '', 'keep') });
   if (gen !== ocrGen) return;  // a new photo was started, or the scan was closed
   if (corners) {

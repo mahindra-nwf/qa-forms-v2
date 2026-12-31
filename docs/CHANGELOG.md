@@ -2,6 +2,14 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-31 — Scan screens say "page corners" instead of "magnets"
+
+**Owner request:** Do not mention magnets; say corners of the page instead.
+
+**Change:** Text only, in English and Spanish (`public/index.html`, `public/marker-crop.js`, `public/scan-test.html`): "Page corners not found", "Found 2 page corners", and the matching instructions and retake reasons. Reopening the corner screen from "Adjust corners" is now titled "Adjust corners". How the page is found has not changed: the magnets still work as before, and code comments and internal names still call them magnets.
+
+**Verification:** Built app in the browser: every scan screen with 4, 2, 1 and 0 magnets in the photo and with a blank photo, in both languages; the word appears on none of them. Not tried on the iPad.
+
 ## 2026-12-31 — Scanner library hosted with the app
 
 **Owner request:** Host the scanner's OpenCV file in the app, so scanning does not depend on OpenCV's website.

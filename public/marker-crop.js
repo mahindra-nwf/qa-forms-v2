@@ -580,7 +580,7 @@
         Object.assign(metrics, { crop_method: 'edges', crop_score: ec.score });
         if (ec.rebuilt) metrics.corner_rebuilt = ec.rebuilt;
         if (!ec.ok) {
-          retake('no_page', "Couldn't find the page edges. Put the magnets on the corners, or lay the page flat on a darker surface with all four corners in view.");
+          retake('no_page', "Couldn't find the page edges. Lay the page flat on a darker surface with all four corners in view.");
           return { verdict: 'retake', reasons, notes, metrics, page: null, corners: null, askCorners: true, ms: Math.round(performance.now() - t0) };
         }
         const cut = cutSides(ec.corners, w, h);
@@ -610,7 +610,7 @@
           guess[i] = m; taken.push(i);
         }
         Object.assign(metrics, { crop_method: 'needs_corners', magnet_corners: taken });
-        retake('no_magnets', `Found ${found.length} magnet${found.length === 1 ? '' : 's'}. Set the page corners by hand, or keep at least 3 magnets in the photo.`);
+        retake('no_magnets', `Found ${found.length} page corner${found.length === 1 ? '' : 's'}. Set the others by hand, or retake the photo with all four corners in view.`);
         return { verdict: 'retake', reasons, notes, metrics, page: null, corners: guess.map(p => p.map(Math.round)), magnets: found, askCorners: true,
           ms: Math.round(performance.now() - t0) };
       }
