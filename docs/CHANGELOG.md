@@ -2,6 +2,14 @@
 
 Newest entries first. Every entry records what changed, why, affected files or schema, and verification that was actually performed.
 
+## 2026-12-31 — Version label (v2.1) in the top-left corner
+
+**Owner request:** Show v2.1 in the top-left corner of the screen.
+
+**Change:** The app header (`public/index.html`) starts with "v2.1", before the app name, on every screen that shows the header. It also tells whether an iPad has loaded the newest version. The number is plain text and is raised by hand with a release.
+
+**Verification:** Built app in the browser: home, a region, and Receiving Documents in English and Spanish at iPad portrait size, and a region at iPad landscape and phone width. The header keeps its height. Not tried on the iPad.
+
 ## 2026-12-31 — Scan screens say "page corners" instead of "magnets"
 
 **Owner request:** Do not mention magnets; say corners of the page instead.
